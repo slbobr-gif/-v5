@@ -48,12 +48,25 @@ jobs:
       - run: flutter pub get
       - run: flutter gen-l10n
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Сборка
         env:
           APPMETRICA_KEY: ${{ secrets.APPMETRICA_KEY }}
         # Номер сборки (versionCode) обязан только расти: прежний файл main.yml давал номера до ~100,
         # у android.yml счёт запусков начался заново — поэтому +1000, иначе Android не ставит APK поверх.
-        run: flutter build apk --release --build-number=$((1000 + ${{ github.run_number }})) --dart-define=APPMETRICA_KEY="$APPMETRICA_KEY"
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if flutter build apk --release --build-number=$((1000 + ${{ github.run_number }})) --dart-define=APPMETRICA_KEY="$APPMETRICA_KEY" 2>&1 | tee /tmp/putnik-build.log; then
+              exit 0
+            fi
+            if ! grep -qiE "429|Too Many Requests|Gradle threw an error while downloading artifacts" /tmp/putnik-build.log; then
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 60))
+          done
 
       - name: Переименовать файл
         run: cp build/app/outputs/flutter-apk/app-release.apk putnik-test.apk
@@ -101,8 +114,8 @@ jobs:
   # Выкладывается только после того, как APK установился и запустился на эмуляторе.
   release:
     name: Выложить APK
-    needs: smoke
-    if: github.event_name != 'pull_request'
+    needs: [smoke, checks]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     permissions:
       contents: write
