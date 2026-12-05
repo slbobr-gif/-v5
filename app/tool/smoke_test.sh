@@ -39,6 +39,10 @@ if [ -z "$PID" ] || grep -q "FATAL EXCEPTION\|Fatal signal" "$OUT/logcat.txt"; t
 fi
 
 # Вторая проверка: приложение не только живо, но и показывает экран Flutter
+if ! printf "%s\n" "$FOCUS" | grep -q "$PKG.*MainActivity"; then
+  summary "## ❌ Flutter MainActivity не на переднем плане: $FOCUS"
+  exit 1
+fi
 summary "## ✅ Приложение запустилось и работает 30 секунд"
 summary "Процесс: $PID · окно: $FOCUS"
 if [ -s "$OUT/crash.txt" ]; then

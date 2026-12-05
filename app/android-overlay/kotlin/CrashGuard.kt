@@ -13,6 +13,8 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -66,7 +68,8 @@ object CrashLog {
 
     fun header(context: Context): String {
         val version = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
+            "${pkg.versionName} (build ${if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()})"
         } catch (e: Exception) {
             "?"
         }
@@ -135,12 +138,12 @@ object CrashLog {
             .append("Завершение процесса: ").append(name).append(" · ").append(time).append('\n')
         info.description?.let { text.append("Описание: ").append(it.take(600)).append('\n') }
         text.append("Важность: ").append(info.importance).append(", память: ").append(info.pss / 1024).append(" МБ\n")
-        if (info.reason == ApplicationExitInfo.REASON_ANR) {
+        if (info.reason == ApplicationExitInfo.REASON_ANR || info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
             try {
                 info.traceInputStream?.bufferedReader()?.use { r ->
                     val buf = CharArray(8000)
                     val n = r.read(buf)
-                    if (n > 0) text.append("\nТрасса:\n").append(String(buf, 0, n))
+                    if (n > 0) text.append("\nТрасса (фрагмент):\n").append(String(buf, 0, n))
                 }
             } catch (e: Throwable) {
             }
@@ -208,10 +211,10 @@ class LaunchActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#0E1621"))
-            setPadding(pad, pad * 2, pad, pad)
+            setPadding(pad, pad, pad, pad)
         }
         root.addView(TextView(this).apply {
-            setText("Путник упал при прошлом запуске")
+            setText("Отчёт о предыдущем сбое")
             setTextColor(Color.parseColor("#D9B35B"))
             textSize = 20f
         })
@@ -233,6 +236,7 @@ class LaunchActivity : Activity() {
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun button(label: String, onClick: () -> Unit) = Button(this).apply {
             setText(label)
+            isAllCaps = false
             setOnClickListener { onClick() }
         }
         buttons.addView(button("Скопировать") {
@@ -255,5 +259,12 @@ class LaunchActivity : Activity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(buttons)
         setContentView(root)
+        // Android edge-to-edge: не прячем заголовок и кнопки под системными панелями.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(pad + safe.left, pad + safe.top, pad + safe.right, pad + safe.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 }
