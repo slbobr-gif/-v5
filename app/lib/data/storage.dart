@@ -158,6 +158,7 @@ class Storage {
   static const _kNotifSent = 'notif_sent_v1';
   static const _kNotifPlanned = 'notif_planned_v1';
   static const _kHeroBroken = 'hero_v1_broken';
+  static const _kHeroBackup = 'hero_v1_backup';
   static const _kHeroRev = 'hero_rev_v1';
   static const _kLoadout = 'loadout_v1';
   static const _kSummaryDay = 'analytics_summary_day_v1';
@@ -180,11 +181,20 @@ class Storage {
   HeroState? loadHero([World? world]) {
     _heroRev = _p.getInt(_kHeroRev) ?? 0;
     final raw = _p.getString(_kHero);
-    if (raw == null) return null;
+    if (raw != null) {
+      final hero = _decodeHero(raw, world);
+      if (hero != null) return hero;
+      _p.setString(_kHeroBroken, raw);
+    }
+    // Резерв используется только если основное сохранение отсутствует или не читается.
+    final backup = _p.getString(_kHeroBackup);
+    return backup == null ? null : _decodeHero(backup, world);
+  }
+
+  HeroState? _decodeHero(String raw, World? world) {
     try {
       return HeroState.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>(), world);
     } catch (_) {
-      _p.setString(_kHeroBroken, raw);
       return null;
     }
   }
@@ -203,9 +213,20 @@ class Storage {
     } catch (_) {}
     final disk = _p.getInt(_kHeroRev) ?? 0;
     if (disk > _heroRev) return false;
-    _heroRev = disk + 1;
-    await _p.setInt(_kHeroRev, _heroRev);
-    await _p.setString(_kHero, raw);
+    // Сохраняем предыдущую читаемую запись до изменения основного ключа.
+    // Повреждённая запись никогда не затирает рабочую резервную копию.
+    final previous = _p.getString(_kHero);
+    if (previous != null && _decodeHero(previous, null) != null) {
+      if (!await _p.setString(_kHeroBackup, previous)) return false;
+    }
+    final next = disk + 1;
+    if (!await _p.setInt(_kHeroRev, next)) return false;
+    _heroRev = next;
+    if (!await _p.setString(_kHero, raw)) return false;
+    // После первого сохранения тоже должна существовать рабочая копия.
+    if (_p.getString(_kHeroBackup) == null) {
+      await _p.setString(_kHeroBackup, raw);
+    }
     return true;
   }
 
@@ -307,6 +328,8 @@ class Storage {
 
   Future<void> resetJourney() async {
     await _p.remove(_kNotifPlanned);
+    // Сначала резерв, чтобы намеренный сброс не воскресил прежний путь.
+    await _p.remove(_kHeroBackup);
     await _p.remove(_kHero);
     await _p.remove(_kHeroRev);
     _heroRev = 0;

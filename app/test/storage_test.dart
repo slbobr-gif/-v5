@@ -43,4 +43,39 @@ void main() {
     expect(st.loadHero(w), isNull);
     expect(await st.saveHero(HeroState.create(w, 8, 1777622400000, '2026-05-01')), isTrue);
   });
+  test('повреждённое основное сохранение восстанавливается из резерва', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final w = (await loadGameContent()).world;
+    final prefs = await SharedPreferences.getInstance();
+    final st = Storage(prefs);
+    final hero = HeroState.create(w, 7, 1777622400000, '2026-05-01');
+    hero.coins = 123;
+    expect(await st.saveHero(hero), isTrue);
+    hero.coins = 456;
+    expect(await st.saveHero(hero), isTrue);
+    expect(st.loadHero(w)!.coins, 456);
+    await prefs.setString('hero_v1', '{broken');
+    expect(st.loadHero(w)!.coins, 123);
+    final recovered = st.loadHero(w)!;
+    recovered.coins = 789;
+    expect(await st.saveHero(recovered), isTrue);
+    expect(st.loadHero(w)!.coins, 789);
+    await prefs.setString('hero_v1', '{broken again');
+    expect(st.loadHero(w)!.coins, 123);
+  });
+
+  test('первое сохранение имеет резерв; сброс удаляет обе копии', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final w = (await loadGameContent()).world;
+    final prefs = await SharedPreferences.getInstance();
+    final st = Storage(prefs);
+    final hero = HeroState.create(w, 7, 1777622400000, '2026-05-01');
+    hero.coins = 321;
+    expect(await st.saveHero(hero), isTrue);
+    await prefs.remove('hero_v1');
+    expect(st.loadHero(w)!.coins, 321);
+    await st.resetJourney();
+    expect(st.loadHero(w), isNull);
+    expect(prefs.containsKey('hero_v1_backup'), isFalse);
+  });
 }

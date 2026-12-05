@@ -1,7 +1,7 @@
 name: putnik
 description: Путник — пешее путешествие от Кремля до Териберки на твоих шагах.
 publish_to: none
-version: 0.7.11+36
+version: 0.7.12+37
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
