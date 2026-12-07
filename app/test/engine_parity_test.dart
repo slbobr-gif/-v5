@@ -314,4 +314,18 @@ void main() {
       }
     }
   });
+
+  test('кружку «Онего» можно подарить Водяному только после получения', () async {
+    const now = 1777622400000;
+    final content = await loadGameContent();
+    final world = content.world;
+    final hero = HeroState.create(world, 7, now, '2026-05-01')
+      ..stop = {'type': 'event', 'event': 'ch5_vodyanoy_farewell'};
+    final engine = Engine(world, hero);
+    expect(engine.choose('gift', now).ok, isFalse);
+    engine.giveItems({'onego_mug': 1}, 'ch4_medvezhka');
+    expect(engine.choose('gift', now).ok, isTrue);
+    expect(engine.hasItem('onego_mug'), isFalse);
+    expect(engine.hasItem('hook_vodyanoy'), isTrue);
+  });
 }

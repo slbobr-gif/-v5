@@ -491,6 +491,9 @@
   },
   "_items": "Типы: food/drink — рюкзак (backpackSlots); gear — снаряжение (gearSlots), перки действуют, пока предмет в gear; tool — инструмент без ячейки; refill — баллон: +amount зарядов предмету refill (до его maxUses), ячейку не занимает. Перки: warmthDrainMult (любой расход тепла), weatherWarmthMult (добавка холода от непогоды), drainKmMult{satiety,water} и waterDrainMult (расход на км), idleWarmthMult (тепло в покое), delayMult/detourMult (задержки и крюки, pyRound до целых, ≥1), riskReduce (вес плохих исходов), rescueTo (аптечка: показатель 0 → rescueTo, тратит заряд), stove (горелка: «Нагреть»), uses/maxUses (заряды). heat — бонус тепла нагретого предмета. starter — можно взять на старте. Формулы — docs/v5/08-engine-api-v5.3.md. portions — порций в одной ячейке (числа предмета — на порцию; остаток начатой единицы — state.portionsLeft). ability {kind, cooldownDays} — дар духа: способность с перезарядкой в игровых днях (state.abilityReady); kind clew — «Спросить клубок». region — край, откуда предмет (справочно); продаётся по economy.markets.regional {place_id: [item…]}. v5.3-§13: tags (рыба для речной ленты); camp {stat, waterPlace, cooldownDays} — прибавка на каждом привале в месте (спальник +15 тепла); cond {any: [midday|heat|water], <перк>} — условный перк; foodBoost {tag, stat: mult}; upkeep [еда…] — лапоть ест 1 еду в игровой день, иначе без перков; expiresDays — дар исчезает через N игровых дней; sellPrice — продаётся на любом рынке; rescueStats — аптечка только для этих показателей; ability.kind guide|mirage|action (+at, zones, water, effect), у tool с uses на 0 зарядов предмет исчезает; hint {cooldownDays, art|zone} — подсказка духа как клубок, но только в своих событиях. Формулы — docs/v5/08-engine-api-v5.3.md §13.",
   "items": {
+    "onego_mug": {
+      "type": "tool"
+    },
     "bread": {
       "type": "food",
       "satiety": 30,
