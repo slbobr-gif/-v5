@@ -217,15 +217,19 @@ class SettingsScreen extends ConsumerWidget {
                 Text(l.aboutText(m.content!.map.attribution),
                     style: const TextStyle(color: Palette.parchmentDim, fontSize: 13, height: 1.4)),
                 const SizedBox(height: Gap.s),
-                Text(
-                  Analytics.instance.remoteEnabled ? l.analyticsOn : l.analyticsOff,
-                  style: const TextStyle(color: Palette.parchmentDim, fontSize: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.analyticsConsent),
+                  subtitle: Text(Analytics.instance.remoteEnabled ? l.analyticsOn : l.analyticsOff),
+                  value: m.profile?.analyticsConsent ?? false,
+                  onChanged: c.setAnalyticsConsent,
                 ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _AnalyticsLog())),
-                  child: Text(l.analyticsLog),
-                ),
+                if (AppController.testBuild)
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _AnalyticsLog())),
+                    child: Text(l.analyticsLog),
+                  ),
               ],
             ),
           ),

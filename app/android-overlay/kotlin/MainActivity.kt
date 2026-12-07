@@ -135,6 +135,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "appStarted" -> {
                     CrashLog.markStarted(applicationContext)
+                    Log.i("Putnik", "Application UI ready")
                     result.success(true)
                 }
                 "consumeOpened" -> {

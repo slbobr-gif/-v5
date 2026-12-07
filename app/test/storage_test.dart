@@ -1,6 +1,8 @@
 // V5-44: «прошёл квесты, закрыл, зашёл — всё откатилось». Причина — два Flutter-движка (две MainActivity)
 // писали одно сохранение; устаревший движок затирал свежую запись. Storage.saveHero теперь сверяет номер записи.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:putnik/data/content_repository.dart';
 import 'package:putnik/data/storage.dart';
@@ -34,7 +36,7 @@ void main() {
     expect(await second.heroChangedElsewhere(), isTrue);
   });
 
-  test('после сброса пути номер записи начинается заново', () async {
+  test('после сброса можно начать новый путь', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final w = (await loadGameContent()).world;
     final st = Storage(await SharedPreferences.getInstance());
@@ -54,13 +56,17 @@ void main() {
     hero.coins = 456;
     expect(await st.saveHero(hero), isTrue);
     expect(st.loadHero(w)!.coins, 456);
-    await prefs.setString('hero_v1', '{broken');
+    final snapshot = jsonDecode(prefs.getString('hero_snapshot_v2')!) as Map<String, dynamic>;
+    snapshot['current'] = '{broken';
+    await prefs.setString('hero_snapshot_v2', jsonEncode(snapshot));
     expect(st.loadHero(w)!.coins, 123);
     final recovered = st.loadHero(w)!;
     recovered.coins = 789;
     expect(await st.saveHero(recovered), isTrue);
     expect(st.loadHero(w)!.coins, 789);
-    await prefs.setString('hero_v1', '{broken again');
+    final next = jsonDecode(prefs.getString('hero_snapshot_v2')!) as Map<String, dynamic>;
+    next['current'] = '{broken again';
+    await prefs.setString('hero_snapshot_v2', jsonEncode(next));
     expect(st.loadHero(w)!.coins, 123);
   });
 
@@ -72,10 +78,61 @@ void main() {
     final hero = HeroState.create(w, 7, 1777622400000, '2026-05-01');
     hero.coins = 321;
     expect(await st.saveHero(hero), isTrue);
-    await prefs.remove('hero_v1');
+    final snapshot = jsonDecode(prefs.getString('hero_snapshot_v2')!) as Map<String, dynamic>;
+    snapshot['current'] = null;
+    await prefs.setString('hero_snapshot_v2', jsonEncode(snapshot));
     expect(st.loadHero(w)!.coins, 321);
     await st.resetJourney();
     expect(st.loadHero(w), isNull);
-    expect(prefs.containsKey('hero_v1_backup'), isFalse);
+    expect(prefs.getString('hero_snapshot_v2'), contains('"previous":null'));
+  });
+
+  test('сохранение 0.7.11 читается и переносится при первой записи', () async {
+    final world = (await loadGameContent()).world;
+    final hero = HeroState.create(world, 7, 1777622400000, '2026-05-01')..coins = 42;
+    SharedPreferences.setMockInitialValues({
+      'hero_v1': jsonEncode(hero.toJson()),
+      'hero_rev_v1': 40,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final storage = Storage(prefs);
+    final loaded = storage.loadHero(world)!;
+    expect(loaded.coins, 42);
+    loaded.coins = 43;
+    expect(await storage.saveHero(loaded), isTrue);
+    expect(Storage(prefs).loadHero(world)!.coins, 43);
+    expect(prefs.getString('hero_snapshot_v2'), contains('"revision":41'));
+  });
+
+  test('быстрые записи сохраняются последовательно, сброс защищает от чужой старой копии', () async {
+    SharedPreferences.setMockInitialValues({});
+    final world = (await loadGameContent()).world;
+    final prefs = await SharedPreferences.getInstance();
+    final storage = Storage(prefs);
+    final hero = HeroState.create(world, 7, 1777622400000, '2026-05-01')..coins = 20;
+    final first = storage.saveHero(hero);
+    hero.coins = 30;
+    final second = storage.saveHero(hero);
+    expect(await Future.wait([first, second]), [true, true]);
+    final otherStorage = Storage(prefs);
+    final oldCopy = otherStorage.loadHero(world)!;
+    expect(oldCopy.coins, 30);
+    await storage.resetJourney();
+    expect(await otherStorage.saveHero(oldCopy), isFalse);
+    expect(storage.loadHero(world), isNull);
+  });
+
+  test('нечитаемый путь не выглядит как новый игрок', () async {
+    SharedPreferences.setMockInitialValues({'hero_v1': '{broken'});
+    final storage = Storage(await SharedPreferences.getInstance());
+    expect(storage.loadHero, throwsFormatException);
+  });
+
+  test('старое согласие на обработку шагов не включает отправку аналитики', () {
+    final profile = Profile.fromJson({'consent': true});
+    expect(profile.consent, isTrue);
+    expect(profile.analyticsConsent, isFalse);
+    profile.analyticsConsent = true;
+    expect(Profile.fromJson(profile.toJson()).analyticsConsent, isTrue);
   });
 }

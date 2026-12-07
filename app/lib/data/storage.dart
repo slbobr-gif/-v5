@@ -12,6 +12,7 @@ class Profile {
     this.name = '',
     this.email = '',
     this.consent = false,
+    this.analyticsConsent = false,
     this.onboarded = false,
     this.prologueRead = false,
     this.morningHour = 8,
@@ -43,6 +44,7 @@ class Profile {
   String name;
   String email;
   bool consent;
+  bool analyticsConsent;
   bool onboarded;
   bool prologueRead;
   int morningHour;
@@ -91,6 +93,7 @@ class Profile {
         'name': name,
         'email': email,
         'consent': consent,
+        'analyticsConsent': analyticsConsent,
         'onboarded': onboarded,
         'prologueRead': prologueRead,
         'morningHour': morningHour,
@@ -117,6 +120,7 @@ class Profile {
         name: j['name'] as String? ?? '',
         email: j['email'] as String? ?? '',
         consent: j['consent'] == true,
+        analyticsConsent: j['analyticsConsent'] == true,
         onboarded: j['onboarded'] == true,
         prologueRead: j['prologueRead'] == true,
         morningHour: toI(j['morningHour'] ?? 8),
@@ -153,6 +157,7 @@ class Storage {
 
   static const _kProfile = 'profile_v1';
   static const _kHero = 'hero_v1';
+  static const _kHeroSnapshot = 'hero_snapshot_v2';
   static const _kAnswers = 'answers_v1';
   static const _kThoughtSeen = 'thought_seen_v1';
   static const _kNotifSent = 'notif_sent_v1';
@@ -174,77 +179,98 @@ class Storage {
     }
   }
 
-  Future<void> saveProfile(Profile p) => _p.setString(_kProfile, jsonEncode(p.toJson()));
-
-  /// Состояние героя. С [world] старое сохранение (v1, до v5.3) переводится в v2: снаряжение из inv — в gear.
-  /// Если сохранение не читается, его копия остаётся под отдельным ключом (прогресс не теряется молча).
-  HeroState? loadHero([World? world]) {
-    _heroRev = _p.getInt(_kHeroRev) ?? 0;
-    final raw = _p.getString(_kHero);
-    if (raw != null) {
-      final hero = _decodeHero(raw, world);
-      if (hero != null) return hero;
-      _p.setString(_kHeroBroken, raw);
+  Future<void> saveProfile(Profile p) async {
+    if (!await _p.setString(_kProfile, jsonEncode(p.toJson()))) {
+      throw StateError('Could not save profile');
     }
-    // Резерв используется только если основное сохранение отсутствует или не читается.
-    final backup = _p.getString(_kHeroBackup);
-    return backup == null ? null : _decodeHero(backup, world);
   }
 
-  HeroState? _decodeHero(String raw, World? world) {
+  // MainActivity uses singleTask. Serialize writes and resets from any controller in its Dart isolate.
+  static Future<void> _heroWrites = Future<void>.value();
+  int _heroRev = 0;
+  bool _resetting = false;
+
+  Future<T> _queueHeroWrite<T>(Future<T> Function() operation) {
+    final result = _heroWrites.then((_) => operation());
+    _heroWrites = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  ({int revision, String? current, String? previous}) _readSnapshot() {
+    final raw = _p.getString(_kHeroSnapshot);
+    if (raw != null) {
+      final snapshot = jsonDecode(raw) as Map<String, dynamic>;
+      return (
+        revision: snapshot['revision'] as int,
+        current: snapshot['current'] as String?,
+        previous: snapshot['previous'] as String?,
+      );
+    }
+    // Both the published format and V5-79's separate backup can be migrated.
+    return (
+      revision: _p.getInt(_kHeroRev) ?? 0,
+      current: _p.getString(_kHero),
+      previous: _p.getString(_kHeroBackup),
+    );
+  }
+
+  /// With [world], legacy hero state is migrated by HeroState.fromJson.
+  HeroState? loadHero([World? world]) {
+    final snapshot = _readSnapshot();
+    _heroRev = snapshot.revision;
+    final hero = _decodeHero(snapshot.current, world) ?? _decodeHero(snapshot.previous, world);
+    if (hero == null && (snapshot.current != null || snapshot.previous != null)) {
+      throw const FormatException('Hero save could not be read');
+    }
+    return hero;
+  }
+
+  HeroState? _decodeHero(String? raw, World? world) {
+    if (raw == null) return null;
     try {
-      return HeroState.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>(), world);
+      final data = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      if (data['pos'] is! num || data['startDay'] is! String || data['stats'] is! Map) {
+        return null;
+      }
+      return HeroState.fromJson(data, world);
     } catch (_) {
       return null;
     }
   }
 
-  /// Номер записи героя, на которой основана копия в памяти этого движка (V5-44).
-  int _heroRev = 0;
-
-  /// Сохранить героя. Номер записи (ключ hero_rev_v1) растёт с каждой записью; если на диске номер больше,
-  /// чем видела эта копия, значит, героя сохранил ДРУГОЙ Flutter-движок (вторая MainActivity) — устаревшая
-  /// копия не перезаписывает свежую: вернёт false, и контроллер перечитает героя ([loadHeroFresh]).
-  /// JSON собирается до первого await: сохраняется ровно то состояние, что было на момент вызова.
-  Future<bool> saveHero(HeroState s) async {
-    final raw = jsonEncode(s.toJson());
-    try {
-      await _p.reload(); // увидеть запись другого движка (у каждого изолята свой кэш)
-    } catch (_) {}
-    final disk = _p.getInt(_kHeroRev) ?? 0;
-    if (disk > _heroRev) return false;
-    // Сохраняем предыдущую читаемую запись до изменения основного ключа.
-    // Повреждённая запись никогда не затирает рабочую резервную копию.
-    final previous = _p.getString(_kHero);
-    if (previous != null && _decodeHero(previous, null) != null) {
-      if (!await _p.setString(_kHeroBackup, previous)) return false;
-    }
-    final next = disk + 1;
-    if (!await _p.setInt(_kHeroRev, next)) return false;
-    _heroRev = next;
-    if (!await _p.setString(_kHero, raw)) return false;
-    // После первого сохранения тоже должна существовать рабочая копия.
-    if (_p.getString(_kHeroBackup) == null) {
-      await _p.setString(_kHeroBackup, raw);
-    }
-    return true;
+  // Capture before the first await: the controller can mutate the same HeroState again.
+  Future<bool> saveHero(HeroState hero) {
+    if (_resetting) return Future.value(false);
+    final raw = jsonEncode(hero.toJson());
+    return _queueHeroWrite(() async {
+      await _p.reload();
+      final disk = _readSnapshot();
+      if (disk.revision > _heroRev) return false;
+      final previous = _decodeHero(disk.current, null) != null ? disk.current : disk.previous;
+      return _writeSnapshot(disk.revision + 1, raw, previous ?? raw);
+    });
   }
 
-  /// Записал ли героя другой движок после того, как эта копия его загрузила/сохранила.
+  Future<bool> _writeSnapshot(int revision, String? current, String? previous) async {
+    // All fields change in one preferences write, including the reset marker.
+    final ok = await _p.setString(_kHeroSnapshot, jsonEncode({
+      'revision': revision,
+      'current': current,
+      'previous': previous,
+    }));
+    if (ok) _heroRev = revision;
+    return ok;
+  }
+
   Future<bool> heroChangedElsewhere() async {
-    try {
-      await _p.reload();
-    } catch (_) {
-      return false;
-    }
-    return (_p.getInt(_kHeroRev) ?? 0) > _heroRev;
+    await _heroWrites;
+    await _p.reload();
+    return _readSnapshot().revision > _heroRev;
   }
 
-  /// Перечитать героя с диска (после [heroChangedElsewhere] / отказа [saveHero]).
   Future<HeroState?> loadHeroFresh([World? world]) async {
-    try {
-      await _p.reload();
-    } catch (_) {}
+    await _heroWrites;
+    await _p.reload();
     return loadHero(world);
   }
 
@@ -327,17 +353,22 @@ class Storage {
       ]);
 
   Future<void> resetJourney() async {
-    await _p.remove(_kNotifPlanned);
-    // Сначала резерв, чтобы намеренный сброс не воскресил прежний путь.
-    await _p.remove(_kHeroBackup);
-    await _p.remove(_kHero);
-    await _p.remove(_kHeroRev);
-    _heroRev = 0;
-    await _p.remove(_kAnswers);
-    await _p.remove(_kThoughtSeen);
-    await _p.remove(_kLoadout);
-    await _p.remove(_kManualSteps);
+    _resetting = true;
+    try {
+      await _queueHeroWrite(() async {
+        await _p.reload();
+        if (!await _writeSnapshot(_readSnapshot().revision + 1, null, null)) {
+          throw StateError('Could not reset hero save');
+        }
+        for (final key in [
+          _kHero, _kHeroRev, _kHeroBroken, _kHeroBackup, _kNotifPlanned,
+          _kAnswers, _kThoughtSeen, _kLoadout, _kManualSteps,
+        ]) {
+          await _p.remove(key);
+        }
+      });
+    } finally {
+      _resetting = false;
+    }
   }
-
-  Future<void> resetAll() => _p.clear();
 }

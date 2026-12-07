@@ -22,13 +22,18 @@ cp "$ov"/kotlin/*.kt "$kt/"
 cp "$ov/AndroidManifest.xml" "$src/AndroidManifest.xml"
 cp -r "$ov"/res/. "$src/res/"
 cp "$ov/proguard-rules.pro" android/app/proguard-rules.pro
-cp "$ov/putnik-test.jks" android/app/putnik-test.jks
+if [ "${PUTNIK_STORE_BUILD:-false}" = true ]; then
+  rm -f android/app/putnik-test.jks
+else
+  cp "$ov/putnik-test.jks" android/app/putnik-test.jks
+fi
 
 # Gradle: minSdk 26 (Health Connect, java.time) и наши зависимости — один раз
 for f in android/app/build.gradle.kts android/app/build.gradle; do
   [ -f "$f" ] || continue
   sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' "$f"
-  grep -q 'Путник: добавлено' "$f" || cat "$ov/gradle-dependencies.txt" >> "$f"
+  sed -i '/^\/\/ --- Путник: добавлено tool\/bootstrap_android.sh ---$/,$d' "$f"
+  cat "$ov/gradle-dependencies.txt" >> "$f"
   # Если шаблон Flutter задаёт minSdk иначе — дописываем явно (работает и в .kts, и в Groovy)
   if ! grep -qE 'minSdk(Version)? *=? *26' "$f"; then
     printf '\nandroid {\n    defaultConfig {\n        minSdk = 26\n    }\n}\n' >> "$f"

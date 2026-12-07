@@ -43,9 +43,9 @@ class CoinShopScreen extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, safeBottom(context) + Gap.l),
           children: [
-            StoryText(l.coinShopBody),
+            StoryText(AppController.testPurchases ? l.coinShopBody : l.purchasesUnavailable),
             const SizedBox(height: Gap.l),
-            for (final p in c.coinPacks()) ...[
+            for (final p in AppController.testPurchases ? c.coinPacks() : const []) ...[
               // Кнопки в теме растянуты на всю ширину (minimumSize.fromHeight), поэтому не в Row рядом с текстом.
               SectionCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

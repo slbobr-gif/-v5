@@ -14,8 +14,6 @@ import 'ui/theme/tokens.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: PutnikApp()));
-  // Первый кадр нарисован — запуск удался (для ловушки падений на Android)
-  WidgetsBinding.instance.addPostFrameCallback((_) => NotifyPlatform().appStarted());
 }
 
 class PutnikApp extends ConsumerStatefulWidget {
@@ -59,6 +57,12 @@ class _PutnikAppState extends ConsumerState<PutnikApp> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(appProvider, (before, after) {
+      final wasReady = before != null && !before.loading && before.error == null && before.content != null;
+      if (!wasReady && !after.loading && after.error == null && after.content != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => NotifyPlatform().appStarted());
+      }
+    });
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
@@ -91,7 +95,17 @@ class _Gate extends ConsumerWidget {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(Gap.l),
-            child: Text(l.errorLoading(m.error ?? ''), textAlign: TextAlign.center),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.errorLoading(m.error ?? ''), textAlign: TextAlign.center),
+                const SizedBox(height: Gap.m),
+                OutlinedButton(
+                  onPressed: ref.read(appProvider.notifier).init,
+                  child: Text(l.retryLoading),
+                ),
+              ],
+            ),
           ),
         ),
       );

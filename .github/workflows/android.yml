@@ -42,6 +42,7 @@ jobs:
         with:
           channel: stable
           cache: true
+          flutter-version: "3.50.2"
 
       - run: flutter --version
       - run: bash tool/bootstrap_android.sh
@@ -58,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if flutter build apk --release --build-number=$((1000 + ${{ github.run_number }})) --dart-define=APPMETRICA_KEY="$APPMETRICA_KEY" 2>&1 | tee /tmp/putnik-build.log; then
+            if flutter build apk --release --dart-define=PUTNIK_TEST_BUILD=true --build-number=$((1000 + ${{ github.run_number }})) --dart-define=APPMETRICA_KEY="$APPMETRICA_KEY" 2>&1 | tee /tmp/putnik-build.log; then
               exit 0
             fi
             if ! grep -qiE "429|Too Many Requests|Gradle threw an error while downloading artifacts" /tmp/putnik-build.log; then
@@ -88,6 +89,12 @@ jobs:
         with:
           name: putnik-apk
           path: apk
+      - name: Скачать предыдущий тестовый релиз
+        if: github.repository == 'slbobr-gif/-v5'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern putnik-test.apk --output apk/previous.apk
       - name: Включить KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -101,7 +108,11 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash app/tool/smoke_test.sh apk/putnik-test.apk
+          script: >-
+            bash app/tool/smoke_test.sh apk/putnik-test.apk &&
+            if [ -f apk/previous.apk ]; then
+              adb uninstall ru.putnik.app && bash app/tool/smoke_test.sh apk/putnik-test.apk apk/previous.apk;
+            fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -162,6 +173,7 @@ jobs:
         with:
           channel: stable
           cache: true
+          flutter-version: "3.50.2"
       - run: flutter pub get
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings

@@ -60,13 +60,16 @@ class PaywallScreen extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: Gap.xl),
-            FilledButton(
-              onPressed: () {
-                c.paywallTap(from);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.paywallSoon)));
-              },
-              child: Text(l.paywallBuy),
-            ),
+            if (AppController.testPurchases)
+              FilledButton(
+                onPressed: () {
+                  c.paywallTap(from);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.paywallSoon)));
+                },
+                child: Text(l.paywallBuy),
+              )
+            else
+              StoryText(l.purchasesUnavailable),
             const SizedBox(height: Gap.s),
             TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.paywallLater)),
           ],

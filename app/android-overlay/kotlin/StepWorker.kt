@@ -11,11 +11,16 @@ import java.util.concurrent.TimeUnit
 /** Раз в 15 минут читает датчик шагов, даже когда приложение закрыто. */
 class StepWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        try {
+        val sample = try {
             StepTracker.sample(applicationContext)
         } catch (e: Exception) {
+            android.util.Log.w("Putnik", "background step sample failed", e)
+            StepTracker.SampleResult.RETRY
         }
-        return Result.success()
+        // Some devices do not deliver stationary samples or suspend sensors in the background.
+        return if (sample == StepTracker.SampleResult.RETRY && runAttemptCount < 2) {
+            Result.retry()
+        } else Result.success()
     }
 
     companion object {
