@@ -95,7 +95,7 @@ String _chainName(AppLocalizations l, AppController c, JChain ch) {
 
 /// Заголовок строки ленты (null — служебная запись, в журнале не показывается).
 String? _title(AppLocalizations l, AppController c, JRow r) {
-  if (r.kind == JKind.thought) return l.journalThoughtTitle(r.thoughtDay ?? r.day);
+  if (r.kind == JKind.thought) return l.journalThoughtTitle(c.thoughtNumber(r.thoughtDay ?? r.day));
   final e = r.entry;
   if (e == null) return null;
   final d = e.data;
@@ -486,7 +486,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                               sub: r.kind == JKind.thought
                                   ? (c.thoughtLocked(r.thoughtDay ?? r.day)
                                       ? l.thoughtLockedTitle(c.thoughtNumber(r.thoughtDay ?? r.day))
-                                      : '«${c.content.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
+                                      : '«${c.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
                                   : (r.choice == null ? null : '«${r.choice}»'),
                               meta: r.kind == JKind.thought ? '' : _meta(l, r),
                               isNew: _isNew(r),

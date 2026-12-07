@@ -836,24 +836,24 @@ class _NightScreen extends ConsumerWidget {
       'spring_people' => l.nightMorning_spring_people,
       _ => '',
     };
-    // 24.11: костёр на ночёвке — спички; без спичек ночь холоднее.
-    final burnt = toI(st['matches']);
-    final fire = st['nofire'] == true ? l.nightNoFire : (burnt > 0 ? l.nightFire(burnt) : '');
-    // V5-60: какая выдалась ночь — от неё тепло.
-    // 25.11: сцена ночёвки главы — своя история, бонусы и потери.
     final scene = m.content!.nights['${st['scene'] ?? ''}'];
-    // 28.11: у сцены своя история ночи — общий вступительный абзац («сворачиваю с дороги: палатка, костерок») только без неё;
-    // у сцены под крышей или без палатки погоды ночи в тексте нет совсем.
-    final noKind = '${st['kind'] ?? ''}'.isEmpty && scene != null;
-    final kind = noKind
+    final shelter = scene?['shelter'];
+    final outsideCamp = shelter != 'roof' && shelter != 'open';
+    // Старое сохранение могло сохранить костёр даже для ночёвки под крышей.
+    final burnt = outsideCamp ? toI(st['matches']) : 0;
+    final fire = !outsideCamp
+        ? ''
+        : (st['nofire'] == true ? l.nightNoFire : (burnt > 0 ? l.nightFire(burnt) : ''));
+    final kind = !outsideCamp
         ? ''
         : switch ('${st['kind'] ?? ''}') {
             'warm' => scene == null ? l.nightKind_warm : l.nightSceneKind_warm,
             'mild' => scene == null ? l.nightKind_mild : l.nightSceneKind_mild,
             'cool' => scene == null ? l.nightKind_cool : l.nightSceneKind_cool,
             'cold' => scene == null ? l.nightKind_cold : l.nightSceneKind_cold,
-            _ => l.nightText,
+            _ => scene == null ? l.nightText : '',
           };
+    final given = ((st['give'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', toI(v)));
     final got = toI(st['gotMatches']) * m.content!.world.portionsOf('matches');
     final lost = ((st['lost'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', toI(v)));
     return _OutcomeScreen(
@@ -862,13 +862,14 @@ class _NightScreen extends ConsumerWidget {
       outcome: OutcomeView(
         text: [
           if (scene != null) '${scene['text']}',
+          if (given.isNotEmpty && scene?['giftText'] is String) scene!['giftText'] as String,
           if (kind.isNotEmpty) kind,
           if (fire.isNotEmpty) fire,
           if (morning.isNotEmpty) morning,
         ].join('\n\n'),
         coins: toI(st['coins']),
         stats: gain,
-        itemsGained: const {},
+        itemsGained: given,
         itemsLost: lost,
         died: false,
         delayHours: 0,
@@ -876,7 +877,7 @@ class _NightScreen extends ConsumerWidget {
         shortcutKm: 0,
         matches: got - burnt,
       ),
-      sound: burnt > 0 || st['free'] == true ? 'campfire' : 'wind',
+      sound: outsideCamp && (burnt > 0 || st['free'] == true) ? 'campfire' : 'wind',
       onNext: () => c.continueJourney(st),
     );
   }

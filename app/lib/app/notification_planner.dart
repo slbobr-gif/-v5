@@ -22,6 +22,7 @@ class NotificationPlanner {
     required this.profile,
     required this.texts,
     required this.journeyDayOf,
+    required this.allowThoughtPreview,
     this.sentPerDay = const {},
   });
 
@@ -30,6 +31,7 @@ class NotificationPlanner {
   final Profile profile;
   final NotificationTexts texts;
   final int Function(DateTime) journeyDayOf;
+  final bool Function(int) allowThoughtPreview;
 
   /// Событийные уведомления, уже показанные по прошлым планам: {yyyy-MM-dd: штук}.
   final Map<String, int> sentPerDay;
@@ -84,12 +86,13 @@ class NotificationPlanner {
       final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
       final at = DateTime(day.year, day.month, day.day, profile.morningHour, profile.morningMinute);
       if (!at.isAfter(now)) continue;
-      final t = content.thoughtForDay(journeyDayOf(at));
+      final journeyDay = journeyDayOf(at);
+      final t = content.thoughtForDay(profile.thoughtOrdinal(journeyDay));
       out.add(PlannedNotification(
         id: 100 + d,
         at: at,
         title: l.notifMorningTitle,
-        body: _short('«${t.quote}» — ${t.author}', 170),
+        body: allowThoughtPreview(journeyDay) ? _short('«${t.quote}» — ${t.author}', 170) : l.notifMorningLocked,
       ));
     }
 

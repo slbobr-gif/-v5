@@ -77,10 +77,10 @@ class _ThoughtScreenState extends ConsumerState<ThoughtScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final c = ref.read(appProvider.notifier);
-    final t = c.content.thoughtForDay(widget.day);
+    final t = c.thoughtForDay(widget.day);
     if (c.thoughtLocked(widget.day)) return _Locked(day: widget.day);
     return Scaffold(
-      appBar: AppBar(title: Text(l.thoughtDay(widget.day))),
+      appBar: AppBar(title: Text(l.journalThoughtTitle(t.day))),
       body: SafeArea(
         child: ListView(
           controller: _scroll,
@@ -141,7 +141,7 @@ class _Locked extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final c = ref.read(appProvider.notifier);
     return Scaffold(
-      appBar: AppBar(title: Text(l.thoughtDay(day))),
+      appBar: AppBar(title: Text(l.journalThoughtTitle(c.thoughtNumber(day)))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Gap.l),

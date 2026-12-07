@@ -4493,6 +4493,14 @@
      "ret": 1
     },
     {
+     "op": "resolveBackpackOverflow",
+     "action": "drop",
+     "swapAction": null,
+     "swapItem": null,
+     "now": 1779127200000,
+     "ret": null
+    },
+    {
      "op": "continueJourney",
      "now": 1779127200000,
      "ret": true
@@ -4849,9 +4857,9 @@
     },
     {
      "op": "resolveBackpackOverflow",
-     "action": "drop",
-     "swapAction": null,
-     "swapItem": null,
+     "action": "stash",
+     "swapAction": "drop",
+     "swapItem": "bread",
      "now": 1779213600000,
      "ret": null
     },
@@ -4901,9 +4909,9 @@
     },
     {
      "op": "resolveBackpackOverflow",
-     "action": "stash",
-     "swapAction": "drop",
-     "swapItem": "bread",
+     "action": "use",
+     "swapAction": null,
+     "swapItem": null,
      "now": 1779213600000,
      "ret": null
     },
@@ -4961,7 +4969,7 @@
     },
     {
      "op": "resolveBackpackOverflow",
-     "action": "use",
+     "action": "drop",
      "swapAction": null,
      "swapItem": null,
      "now": 1779213600000,
@@ -5006,15 +5014,14 @@
     "buffer": 1613.67,
     "coins": 230,
     "stats": {
-     "satiety": 62.368,
-     "water": 66.263,
+     "satiety": 72.368,
+     "water": 36.263,
      "warmth": 98.166
     },
     "inv": {
      "ball_yaga": 1,
      "bead_kikimora": 1,
-     "bread": 1,
-     "chocolate": 1,
+     "bread": 2,
      "fish": 3,
      "hook_vodyanoy": 1,
      "matches": 1,
@@ -5298,17 +5305,17 @@
     },
     {
      "op": "resolveBackpackOverflow",
-     "action": "drop",
-     "swapAction": null,
-     "swapItem": null,
+     "action": "stash",
+     "swapAction": "drop",
+     "swapItem": "bread",
      "now": 1779300000000,
      "ret": null
     },
     {
      "op": "resolveBackpackOverflow",
-     "action": "stash",
-     "swapAction": "drop",
-     "swapItem": "chocolate",
+     "action": "use",
+     "swapAction": null,
+     "swapItem": null,
      "now": 1779300000000,
      "ret": null
     },
@@ -5348,9 +5355,9 @@
     "buffer": 6619.97,
     "coins": 247,
     "stats": {
-     "satiety": 84.979,
-     "water": 54.955,
-     "warmth": 69.666
+     "satiety": 100.0,
+     "water": 24.955,
+     "warmth": 74.666
     },
     "inv": {
      "ball_yaga": 1,

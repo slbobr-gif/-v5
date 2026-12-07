@@ -385,6 +385,7 @@ class AppController extends Notifier<AppModel> {
     final rndBefore = state.profile?.randomSeen ?? const <String>[];
     hero.randomBefore = rndAll.every(rndBefore.contains) ? [] : [...rndBefore];
     hero.nightSeen = [...?state.profile?.nightSeen]; // круг ночёвок не сбрасывается с новым путём
+    state.profile?.startThoughtJourney();
     state.profile?.challenge = null; // испытание привязано к пути — в новом выдаётся своё
     final def = defaultLoadout;
     final chosen = _chosenLoadout;
@@ -575,11 +576,11 @@ class AppController extends Notifier<AppModel> {
     return pos != null && pos >= w.chapterEndPos(freeChapters) - 1.0;
   }
 
-  /// Номер мысли (1..30) для дня пути — как в thoughtForDay.
-  int thoughtNumber(int day) {
-    final n = content.thoughts.length;
-    return n == 0 ? 1 : ((day - 1) % n + n) % n + 1;
-  }
+  int _thoughtOrdinal(int day) => state.profile?.thoughtOrdinal(day) ?? day;
+
+  Thought thoughtForDay(int day) => content.thoughtForDay(_thoughtOrdinal(day));
+
+  int thoughtNumber(int day) => thoughtForDay(day).day;
 
   /// Мысль закрыта: без подписки доступны первые freeThoughts.
   bool thoughtLocked(int day) => !premium && thoughtNumber(day) > freeThoughts;
@@ -1389,12 +1390,17 @@ class AppController extends Notifier<AppModel> {
     state = state.copyWith();
   }
 
-  /// Мысль открыта (номер — 1..30); дочитана до конца — отдельным событием.
+  /// Открытие отмечается в книжке; продолжение цикла учитывает дочитанные мысли.
   void thoughtOpened(int day) {
     _a.event('thought_opened', {'day': day, 'n': thoughtNumber(day)});
     _collect('thoughts', '${thoughtNumber(day)}');
   }
-  void thoughtReadFull(int day) => _a.event('thought_read_full', {'day': day, 'n': thoughtNumber(day)});
+  Future<void> thoughtReadFull(int day) async {
+    final profile = state.profile;
+    if (profile == null || thoughtLocked(day)) return;
+    if (profile.recordThoughtRead(_thoughtOrdinal(day))) await updateProfile((_) {});
+    _a.event('thought_read_full', {'day': day, 'n': thoughtNumber(day)});
+  }
 
   Map<String, Json> answers() => state.storage?.loadAnswers() ?? {};
 
@@ -1478,6 +1484,7 @@ class AppController extends Notifier<AppModel> {
         return DateTime(d.year, d.month, d.day).difference(DateTime(start.year, start.month, start.day)).inDays + 1;
       },
       sentPerDay: sent,
+      allowThoughtPreview: (day) => !thoughtLocked(day),
     ).plan(DateTime.fromMillisecondsSinceEpoch(nowMs));
     final planned = [
       for (final n in list)

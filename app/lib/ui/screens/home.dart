@@ -998,7 +998,7 @@ class _ThoughtCard extends ConsumerWidget {
     ref.watch(appProvider);
     final c = ref.read(appProvider.notifier);
     final day = c.journeyDay();
-    final t = c.content.thoughtForDay(day);
+    final t = c.thoughtForDay(day);
     final seen = c.thoughtSeenToday();
     return SectionCard(
       highlighted: !seen,

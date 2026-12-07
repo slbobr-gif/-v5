@@ -13,6 +13,10 @@ class Profile {
     this.email = '',
     this.consent = false,
     this.analyticsConsent = false,
+    this.thoughtStart = 0,
+    this.thoughtReadThrough = 0,
+    List<int>? thoughtSkip,
+    Set<int>? thoughtReadAhead,
     this.onboarded = false,
     this.prologueRead = false,
     this.morningHour = 8,
@@ -33,7 +37,9 @@ class Profile {
     this.challenge,
     List<String>? challengeHistory,
     this.challengesDone = 0,
-  })  : journeys = journeys ?? [],
+  })  : thoughtSkip = thoughtSkip ?? [],
+        thoughtReadAhead = thoughtReadAhead ?? {},
+        journeys = journeys ?? [],
         wildSeen = wildSeen ?? [],
         randomSeen = randomSeen ?? [],
         nightSeen = nightSeen ?? [],
@@ -45,6 +51,34 @@ class Profile {
   String email;
   bool consent;
   bool analyticsConsent;
+  // Absolute positions distinguish repeated cycles through the same collection.
+  int thoughtStart;
+  int thoughtReadThrough;
+  List<int> thoughtSkip;
+  final Set<int> thoughtReadAhead;
+
+  int thoughtOrdinal(int day) {
+    var ordinal = thoughtStart + (day < 1 ? 1 : day);
+    for (final read in thoughtSkip) {
+      if (read > ordinal) break;
+      ordinal++;
+    }
+    return ordinal;
+  }
+
+  bool recordThoughtRead(int ordinal) {
+    if (ordinal <= thoughtReadThrough || !thoughtReadAhead.add(ordinal)) return false;
+    while (thoughtReadAhead.remove(thoughtReadThrough + 1)) {
+      thoughtReadThrough++;
+    }
+    return true;
+  }
+
+  void startThoughtJourney() {
+    thoughtStart = thoughtReadThrough;
+    thoughtSkip = thoughtReadAhead.toList()..sort();
+  }
+
   bool onboarded;
   bool prologueRead;
   int morningHour;
@@ -94,6 +128,10 @@ class Profile {
         'email': email,
         'consent': consent,
         'analyticsConsent': analyticsConsent,
+        'thoughtStart': thoughtStart,
+        'thoughtReadThrough': thoughtReadThrough,
+        'thoughtSkip': thoughtSkip,
+        'thoughtReadAhead': thoughtReadAhead.toList(),
         'onboarded': onboarded,
         'prologueRead': prologueRead,
         'morningHour': morningHour,
@@ -116,11 +154,16 @@ class Profile {
         'challengesDone': challengesDone,
       };
 
-  static Profile fromJson(Json j) => Profile(
+  static Profile fromJson(Json j) {
+    final profile = Profile(
         name: j['name'] as String? ?? '',
         email: j['email'] as String? ?? '',
         consent: j['consent'] == true,
         analyticsConsent: j['analyticsConsent'] == true,
+        thoughtStart: toI(j['thoughtStart'] ?? 0),
+        thoughtReadThrough: toI(j['thoughtReadThrough'] ?? 0),
+        thoughtSkip: ((j['thoughtSkip'] as List?) ?? const []).whereType<int>().toList()..sort(),
+        thoughtReadAhead: ((j['thoughtReadAhead'] as List?) ?? const []).whereType<int>().toSet(),
         onboarded: j['onboarded'] == true,
         prologueRead: j['prologueRead'] == true,
         morningHour: toI(j['morningHour'] ?? 8),
@@ -149,6 +192,16 @@ class Profile {
         challengeHistory: [for (final x in (j['challengeHistory'] as List?) ?? const []) if (x is String) x],
         challengesDone: toI(j['challengesDone'] ?? 0),
       );
+    if (!j.containsKey('thoughtReadThrough')) {
+      // Older versions only remembered that a thought was opened.
+      for (final id in profile.collected['thoughts'] ?? const <String>[]) {
+        final ordinal = int.tryParse(id);
+        if (ordinal != null && ordinal > 0) profile.recordThoughtRead(ordinal);
+      }
+    }
+    return profile;
+  }
+
 }
 
 class Storage {

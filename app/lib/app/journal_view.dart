@@ -302,6 +302,10 @@ JournalView buildJournalView(GameContent content, HeroState hero, int today) {
       if (q != null && step != null && step + 1 < ((q['steps'] as List?) ?? const []).length) {
         r.opened = [...r.opened, JOpen('step', quest!, step + 2)];
       }
+    } else if (e.kind == 'night' && d['give'] is Map) {
+      final scene = content.nights['${d['scene'] ?? ''}'];
+      r.outcome = '${scene?['giftText'] ?? ''}';
+      r.effects = effectsOf({'give': d['give']}, w);
     } else if (e.kind == 'quest_done') {
       r.quest = d['quest'] as String?;
     }

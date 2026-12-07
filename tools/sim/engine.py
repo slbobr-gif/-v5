@@ -1571,6 +1571,7 @@ class Engine:
         if nb.get("maxWarmth") is not None:
             gain["warmth"] = min(gain["warmth"], int(nb["maxWarmth"]))
         coins_d, got_matches, lost = 0, 0, {}
+        given = sc.get("give") or {}
         if sc:
             if sc.get("coins"):
                 before = self.s["coins"]
@@ -1591,12 +1592,15 @@ class Engine:
             if lose:
                 l, _ = self._remove_items(lose)
                 lost = {k: int(v["n"]) for k, v in l.items()}
+        if given:
+            self.give_items(given, "night")
         for k, v in gain.items():
             self.s["stats"][k] += v
         self._clamp_stats()
         mid = mo.get("id", "")
         sid = sc.get("id", "")
-        self._log(now, "night", "Сергей заночевал в пути", morning=mid, nightKind=kind_id, gain=dict(gain), scene=sid)
+        self._log(now, "night", "Сергей заночевал в пути", morning=mid, nightKind=kind_id, gain=dict(gain), scene=sid,
+                  **({"give": given} if given else {}))
         self._camp({"id": ""}, now)
         self.s["stop"] = {"type": "night", "morning": mid, "kind": kind_id, "gain": gain}
         if fire and not roofed:
@@ -1608,6 +1612,8 @@ class Engine:
             self.s["stop"]["scene"] = sid
         if coins_d:
             self.s["stop"]["coins"] = coins_d
+        if given:
+            self.s["stop"]["give"] = given
         if got_matches:
             self.s["stop"]["gotMatches"] = got_matches
         if lost:

@@ -3,9 +3,15 @@
 # Журнал падения и снимок экрана — в отчёт сборки (GITHUB_STEP_SUMMARY) и в артефакт smoke-test.
 set -u
 APK="$1"
-OUT="smoke"
-mkdir -p "$OUT"
+PREVIOUS_APK="${2:-}"
 PKG=ru.putnik.app
+OUT="smoke/clean"
+if [ -f "$PREVIOUS_APK" ]; then
+  bash "$0" "$APK" || exit 1
+  adb uninstall "$PKG" || exit 1
+  OUT="smoke/upgrade"
+fi
+mkdir -p "$OUT"
 summary() { echo "$1" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"; }
 
 install() {
@@ -20,8 +26,8 @@ install() {
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
 # Seed an installation of the previous release, then exercise a real package update.
-if [ -n "${2:-}" ]; then
-  install "$2"
+if [ -f "$PREVIOUS_APK" ]; then
+  install "$PREVIOUS_APK"
   adb shell am start -W -n "$PKG/.LaunchActivity" > "$OUT/previous-start.txt" 2>&1
   adb shell am force-stop "$PKG"
 fi

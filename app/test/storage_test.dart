@@ -135,4 +135,45 @@ void main() {
     profile.analyticsConsent = true;
     expect(Profile.fromJson(profile.toJson()).analyticsConsent, isTrue);
   });
+
+  test('90 дочитанных мыслей: новый путь продолжает с 91-й', () async {
+    final content = await loadGameContent();
+    final profile = Profile();
+    for (var n = 1; n <= 90; n++) {
+      expect(profile.recordThoughtRead(profile.thoughtOrdinal(n)), isTrue);
+    }
+    final loaded = Profile.fromJson(profile.toJson())..startThoughtJourney();
+    expect(content.thoughtForDay(loaded.thoughtOrdinal(1)).day, 91);
+    expect(content.thoughtForDay(loaded.thoughtOrdinal(275)).day, 365);
+    for (var day = 1; day <= 275; day++) {
+      loaded.recordThoughtRead(loaded.thoughtOrdinal(day));
+    }
+    loaded.startThoughtJourney();
+    expect(content.thoughtForDay(loaded.thoughtOrdinal(1)).day, 1);
+    expect(loaded.recordThoughtRead(loaded.thoughtOrdinal(1)), isTrue);
+    expect(loaded.thoughtReadThrough, 366);
+  });
+
+  test('новый путь возвращает пропущенное и не повторяет уже дочитанное', () {
+    final profile = Profile()
+      ..recordThoughtRead(1)
+      ..recordThoughtRead(3);
+    expect(profile.thoughtOrdinal(3), 3);
+    final loaded = Profile.fromJson(profile.toJson())..startThoughtJourney();
+    expect(loaded.thoughtOrdinal(1), 2);
+    expect(loaded.thoughtOrdinal(2), 4);
+    expect(loaded.recordThoughtRead(2), isTrue);
+    expect(loaded.recordThoughtRead(2), isFalse);
+    expect(loaded.thoughtReadThrough, 3);
+    expect(loaded.thoughtOrdinal(1), 2);
+  });
+
+  test('старый профиль продолжает с прогрессом из записной книжки', () {
+    final profile = Profile.fromJson({
+      'collected': {'thoughts': [for (var n = 1; n <= 90; n++) '$n']},
+    });
+    expect(profile.thoughtOrdinal(1), 1); // The active journey's journal stays stable.
+    profile.startThoughtJourney();
+    expect(profile.thoughtOrdinal(1), 91);
+  });
 }

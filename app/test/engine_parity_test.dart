@@ -278,4 +278,40 @@ void main() {
     expect(e.syncSteps({'2026-05-01': 4000}, 1777622400000), 0);
     expect(e.syncSteps({'2026-04-30': 9000}, 1777622400000), 0);
   });
+
+  test('Погранзона даёт тушёнку и не тратит спички, даже если рюкзак полон', () async {
+    const now = 1777622400000;
+    final content = await loadGameContent();
+    final w = content.world;
+    for (final full in [false, true]) {
+      final pos = w.chapterStartPos(6) + 10;
+      final hero = HeroState.create(w, 7, now, '2026-05-01')
+        ..pos = pos
+        ..maxPos = pos
+        ..nextNightAt = pos + 1
+        ..nextRandomAt = w.length
+        ..buffer = 2
+        ..nightSeen = [
+          for (final scene in content.nights.values)
+            if (scene['ch'] == 6 && scene['id'] != 'n6_border_zone') '${scene['id']}',
+        ];
+      final engine = Engine(w, hero);
+      hero.inv
+        ..clear()
+        ..addAll({'matches': 1, if (full) 'bread': engine.backpackSlots()});
+      final matches = engine.matchesLeft();
+      engine.advance(now);
+      expect(hero.stop?['scene'], 'n6_border_zone');
+      expect(hero.stop?['kind'], '');
+      expect(hero.stop?.containsKey('matches'), isFalse);
+      expect(engine.matchesLeft(), matches);
+      expect(hero.stop?['give'], {'stew': 1});
+      if (full) {
+        expect(hero.overflow.single.item, 'stew');
+        expect(hero.overflow.single.n, 1);
+      } else {
+        expect(hero.inv['stew'], 1);
+      }
+    }
+  });
 }
