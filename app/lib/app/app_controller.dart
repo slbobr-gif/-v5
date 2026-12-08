@@ -22,6 +22,11 @@ import 'ui_flags.dart';
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+int _journeyDay(String startDay, DateTime date) {
+  final start = DateTime.parse(startDay);
+  return DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
+}
+
 /// Что изменилось после выбора в событии — для экрана исхода.
 class OutcomeView {
   OutcomeView({
@@ -179,9 +184,9 @@ class AppController extends Notifier<AppModel> {
       final prefs = await SharedPreferences.getInstance();
       final storage = Storage(prefs);
       final content = await loadGameContent();
-      final profile = storage.loadProfile();
       // С миром: старое сохранение (v1, до v5.3) переводится в v2 — снаряжение из inv переезжает в gear.
       final hero = storage.loadHero(content.world);
+      final profile = storage.loadProfile(journeyDay: hero == null ? null : _journeyDay(hero.startDay, DateTime.now()));
       if (hero != null) _dropBrokenStop(content, hero);
       _chosenLoadout = _readLoadout(storage.loadLoadout());
       state = state.copyWith(loading: false, content: content, storage: storage, profile: profile, hero: hero);
@@ -576,9 +581,9 @@ class AppController extends Notifier<AppModel> {
     return pos != null && pos >= w.chapterEndPos(freeChapters) - 1.0;
   }
 
-  int _thoughtOrdinal(int day) => state.profile?.thoughtOrdinal(day) ?? day;
+  int thoughtOrdinal(int day) => state.profile?.thoughtOrdinal(day) ?? 1;
 
-  Thought thoughtForDay(int day) => content.thoughtForDay(_thoughtOrdinal(day));
+  Thought thoughtForDay(int day) => content.thoughtForDay(thoughtOrdinal(day));
 
   int thoughtNumber(int day) => thoughtForDay(day).day;
 
@@ -1367,10 +1372,7 @@ class AppController extends Notifier<AppModel> {
   int journeyDay() {
     final hero = state.hero;
     if (hero == null) return 1;
-    final start = DateTime.parse(hero.startDay);
-    final now = DateTime.now();
-    final d = DateTime(now.year, now.month, now.day).difference(DateTime(start.year, start.month, start.day)).inDays;
-    return d + 1;
+    return _journeyDay(hero.startDay, DateTime.now());
   }
 
   // ------------------------------------------------ журнал
@@ -1379,27 +1381,29 @@ class AppController extends Notifier<AppModel> {
     final hero = state.hero;
     final content = state.content;
     if (hero == null || content == null) return null;
-    return buildJournalView(content, hero, journeyDay());
+    return buildJournalView(content, hero, journeyDay(), state.profile?.thoughtDays.keys ?? const []);
   }
 
-  bool thoughtSeenToday() => state.storage?.lastThoughtSeenDay() == today;
+  bool thoughtSeenToday() => state.profile?.thoughtDays.containsKey(journeyDay()) ?? false;
 
-  Future<void> markThoughtSeen(int day) async {
-    await _storage.setThoughtSeenDay(today);
-    _a.event('thought_read', {'day': day});
-    state = state.copyWith();
-  }
-
-  /// Открытие отмечается в книжке; продолжение цикла учитывает дочитанные мысли.
-  void thoughtOpened(int day) {
-    _a.event('thought_opened', {'day': day, 'n': thoughtNumber(day)});
-    _collect('thoughts', '${thoughtNumber(day)}');
-  }
-  Future<void> thoughtReadFull(int day) async {
+  /// Переходим к следующему номеру, когда игрок увидел открытую карточку утренней мысли.
+  Future<void> thoughtOpened(int day, int ordinal) async {
     final profile = state.profile;
-    if (profile == null || thoughtLocked(day)) return;
-    if (profile.recordThoughtRead(_thoughtOrdinal(day))) await updateProfile((_) {});
-    _a.event('thought_read_full', {'day': day, 'n': thoughtNumber(day)});
+    if (profile == null || state.hero == null || _resettingJourney) return;
+    if (ordinal != thoughtOrdinal(day) || thoughtLocked(day)) return;
+    final number = thoughtNumber(day);
+    _a.event('thought_opened', {'day': day, 'n': number});
+    if (day != journeyDay() || !profile.recordThoughtViewed(day, ordinal)) return;
+    final collection = profile.collected.putIfAbsent('thoughts', () => []);
+    final id = '$number';
+    if (!collection.contains(id)) collection.add(id);
+    _a.event('thought_read', {'day': day});
+    // Номер, привязка к дню и коллекция записываются вместе.
+    await updateProfile((_) {});
+  }
+
+  void thoughtReadFull(int day, int number) {
+    _a.event('thought_read_full', {'day': day, 'n': number});
   }
 
   Map<String, Json> answers() => state.storage?.loadAnswers() ?? {};
@@ -1479,12 +1483,8 @@ class AppController extends Notifier<AppModel> {
       hero: hero,
       profile: p,
       texts: t,
-      journeyDayOf: (d) {
-        final start = DateTime.parse(hero.startDay);
-        return DateTime(d.year, d.month, d.day).difference(DateTime(start.year, start.month, start.day)).inDays + 1;
-      },
+      journeyDayOf: (d) => _journeyDay(hero.startDay, d),
       sentPerDay: sent,
-      allowThoughtPreview: (day) => !thoughtLocked(day),
     ).plan(DateTime.fromMillisecondsSinceEpoch(nowMs));
     final planned = [
       for (final n in list)

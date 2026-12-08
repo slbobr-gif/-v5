@@ -22,7 +22,6 @@ class NotificationPlanner {
     required this.profile,
     required this.texts,
     required this.journeyDayOf,
-    required this.allowThoughtPreview,
     this.sentPerDay = const {},
   });
 
@@ -31,7 +30,6 @@ class NotificationPlanner {
   final Profile profile;
   final NotificationTexts texts;
   final int Function(DateTime) journeyDayOf;
-  final bool Function(int) allowThoughtPreview;
 
   /// Событийные уведомления, уже показанные по прошлым планам: {yyyy-MM-dd: штук}.
   final Map<String, int> sentPerDay;
@@ -64,8 +62,6 @@ class NotificationPlanner {
     return d;
   }
 
-  String _short(String s, int max) => s.length <= max ? s : '${s.substring(0, max - 1).trimRight()}…';
-
   List<PlannedNotification> plan(DateTime now) {
     final l = texts.l;
     final out = <PlannedNotification>[];
@@ -85,14 +81,13 @@ class NotificationPlanner {
     for (var d = 0; d < 7; d++) {
       final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
       final at = DateTime(day.year, day.month, day.day, profile.morningHour, profile.morningMinute);
-      if (!at.isAfter(now)) continue;
-      final journeyDay = journeyDayOf(at);
-      final t = content.thoughtForDay(profile.thoughtOrdinal(journeyDay));
+      if (!at.isAfter(now) || profile.thoughtDays.containsKey(journeyDayOf(at))) continue;
       out.add(PlannedNotification(
         id: 100 + d,
         at: at,
         title: l.notifMorningTitle,
-        body: allowThoughtPreview(journeyDay) ? _short('«${t.quote}» — ${t.author}', 170) : l.notifMorningLocked,
+        // Заранее неизвестно, какую мысль игрок успеет открыть к этому утру.
+        body: l.notifMorningLocked,
       ));
     }
 

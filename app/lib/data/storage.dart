@@ -13,10 +13,8 @@ class Profile {
     this.email = '',
     this.consent = false,
     this.analyticsConsent = false,
-    this.thoughtStart = 0,
-    this.thoughtReadThrough = 0,
-    List<int>? thoughtSkip,
-    Set<int>? thoughtReadAhead,
+    int thoughtReadThrough = 0,
+    Map<int, int>? thoughtDays,
     this.onboarded = false,
     this.prologueRead = false,
     this.morningHour = 8,
@@ -37,8 +35,8 @@ class Profile {
     this.challenge,
     List<String>? challengeHistory,
     this.challengesDone = 0,
-  })  : thoughtSkip = thoughtSkip ?? [],
-        thoughtReadAhead = thoughtReadAhead ?? {},
+  })  : thoughtReadThrough = thoughtReadThrough < 0 ? 0 : thoughtReadThrough,
+        thoughtDays = thoughtDays ?? {},
         journeys = journeys ?? [],
         wildSeen = wildSeen ?? [],
         randomSeen = randomSeen ?? [],
@@ -51,33 +49,20 @@ class Profile {
   String email;
   bool consent;
   bool analyticsConsent;
-  // Absolute positions distinguish repeated cycles through the same collection.
-  int thoughtStart;
+  // Сквозная позиция цикла хранится в профиле. Дни привязаны к текущему пути.
   int thoughtReadThrough;
-  List<int> thoughtSkip;
-  final Set<int> thoughtReadAhead;
+  final Map<int, int> thoughtDays;
 
-  int thoughtOrdinal(int day) {
-    var ordinal = thoughtStart + (day < 1 ? 1 : day);
-    for (final read in thoughtSkip) {
-      if (read > ordinal) break;
-      ordinal++;
-    }
-    return ordinal;
-  }
+  int thoughtOrdinal(int day) => thoughtDays[day] ?? thoughtReadThrough + 1;
 
-  bool recordThoughtRead(int ordinal) {
-    if (ordinal <= thoughtReadThrough || !thoughtReadAhead.add(ordinal)) return false;
-    while (thoughtReadAhead.remove(thoughtReadThrough + 1)) {
-      thoughtReadThrough++;
-    }
+  bool recordThoughtViewed(int day, int ordinal) {
+    if (day < 1 || thoughtDays.containsKey(day) || ordinal != thoughtReadThrough + 1) return false;
+    thoughtDays[day] = ordinal;
+    thoughtReadThrough = ordinal;
     return true;
   }
 
-  void startThoughtJourney() {
-    thoughtStart = thoughtReadThrough;
-    thoughtSkip = thoughtReadAhead.toList()..sort();
-  }
+  void startThoughtJourney() => thoughtDays.clear();
 
   bool onboarded;
   bool prologueRead;
@@ -128,10 +113,8 @@ class Profile {
         'email': email,
         'consent': consent,
         'analyticsConsent': analyticsConsent,
-        'thoughtStart': thoughtStart,
         'thoughtReadThrough': thoughtReadThrough,
-        'thoughtSkip': thoughtSkip,
-        'thoughtReadAhead': thoughtReadAhead.toList(),
+        'thoughtDays': thoughtDays.map((day, ordinal) => MapEntry('$day', ordinal)),
         'onboarded': onboarded,
         'prologueRead': prologueRead,
         'morningHour': morningHour,
@@ -154,16 +137,18 @@ class Profile {
         'challengesDone': challengesDone,
       };
 
-  static Profile fromJson(Json j) {
+  static Profile fromJson(Json j, {int? journeyDay, Set<int> answerDays = const {}}) {
     final profile = Profile(
         name: j['name'] as String? ?? '',
         email: j['email'] as String? ?? '',
         consent: j['consent'] == true,
         analyticsConsent: j['analyticsConsent'] == true,
-        thoughtStart: toI(j['thoughtStart'] ?? 0),
         thoughtReadThrough: toI(j['thoughtReadThrough'] ?? 0),
-        thoughtSkip: ((j['thoughtSkip'] as List?) ?? const []).whereType<int>().toList()..sort(),
-        thoughtReadAhead: ((j['thoughtReadAhead'] as List?) ?? const []).whereType<int>().toSet(),
+        thoughtDays: {
+          for (final entry in ((j['thoughtDays'] as Map?) ?? const {}).entries)
+            if (int.tryParse('${entry.key}') case final int day when day > 0)
+              if (entry.value is int && entry.value > 0) day: entry.value as int,
+        },
         onboarded: j['onboarded'] == true,
         prologueRead: j['prologueRead'] == true,
         morningHour: toI(j['morningHour'] ?? 8),
@@ -192,16 +177,38 @@ class Profile {
         challengeHistory: [for (final x in (j['challengeHistory'] as List?) ?? const []) if (x is String) x],
         challengesDone: toI(j['challengesDone'] ?? 0),
       );
-    if (!j.containsKey('thoughtReadThrough')) {
-      // Older versions only remembered that a thought was opened.
-      for (final id in profile.collected['thoughts'] ?? const <String>[]) {
-        final ordinal = int.tryParse(id);
-        if (ordinal != null && ordinal > 0) profile.recordThoughtRead(ordinal);
-      }
-    }
+    if (!j.containsKey('thoughtDays')) profile._migrateThoughts(j, journeyDay, answerDays);
     return profile;
   }
 
+  void _migrateThoughts(Json j, int? journeyDay, Set<int> answerDays) {
+    final hadCursor = j.containsKey('thoughtReadThrough');
+    final opened = {
+      for (final id in collected['thoughts'] ?? const <String>[])
+        if (int.tryParse(id) case final int number when number > 0) number,
+    };
+    if (!hadCursor) {
+      // Самые старые версии сохраняли только номера открытых мыслей в книжке.
+      while (opened.contains(thoughtReadThrough + 1)) {
+        thoughtReadThrough++;
+      }
+    }
+    if (journeyDay == null) return;
+    final ahead = ((j['thoughtReadAhead'] as List?) ?? const []).whereType<int>().toSet();
+    final skipped = ((j['thoughtSkip'] as List?) ?? const []).whereType<int>().toSet();
+    var ordinal = toI(j['thoughtStart'] ?? 0);
+    for (var day = 1; day <= journeyDay; day++) {
+      ordinal++;
+      while (skipped.contains(ordinal)) {
+        ordinal++;
+      }
+      final wasViewed = ordinal <= thoughtReadThrough ||
+          (hadCursor ? ahead.contains(ordinal) : opened.contains(ordinal));
+      if (answerDays.contains(day) || (wasViewed && (day < journeyDay || ordinal <= thoughtReadThrough))) {
+        thoughtDays[day] = ordinal;
+      }
+    }
+  }
 }
 
 class Storage {
@@ -222,11 +229,17 @@ class Storage {
   static const _kSummaryDay = 'analytics_summary_day_v1';
   static const _kManualSteps = 'manual_steps_v1';
 
-  Profile loadProfile() {
+  Profile loadProfile({int? journeyDay}) {
     final raw = _p.getString(_kProfile);
     if (raw == null) return Profile();
     try {
-      return Profile.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+      final json = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final answerDays = {
+        if (journeyDay != null && !json.containsKey('thoughtDays'))
+          for (final key in loadAnswers().keys)
+            if (int.tryParse(key) case final int day) day,
+      };
+      return Profile.fromJson(json, journeyDay: journeyDay, answerDays: answerDays);
     } catch (_) {
       return Profile();
     }
@@ -374,8 +387,6 @@ class Storage {
   String? lastSummaryDay() => _p.getString(_kSummaryDay);
   Future<void> setSummaryDay(String day) => _p.setString(_kSummaryDay, day);
 
-  String? lastThoughtSeenDay() => _p.getString(_kThoughtSeen);
-  Future<void> setThoughtSeenDay(String day) => _p.setString(_kThoughtSeen, day);
 
   /// Сколько событийных уведомлений уже ушло: {день: штук} — для лимита в день между перепланированиями.
   Map<String, int> loadNotifSent() {

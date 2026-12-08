@@ -247,7 +247,8 @@ class _JournalTabState extends ConsumerState<JournalTab> {
         for (final id in d.rows.reversed)
           if (visibleIds.contains(id)) v.rows[id],
       ];
-      if (rs.isEmpty) continue;
+      final showStepEditor = _tab == 'all' && !_advOn && chain == null && c.canEditSteps(dayKey(d.date));
+      if (rs.isEmpty && !showStepEditor) continue;
       items.add(_Item.day(d, rs.where(_isNew).length));
       for (final r in rs) {
         items.add(_Item.row(r));

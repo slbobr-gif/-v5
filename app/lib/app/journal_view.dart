@@ -197,7 +197,7 @@ JTone? _toneOf(Json eff, List<JEffect> fx) {
 }
 
 /// Собирает ленту журнала. [today] — день пути сегодня (AppController.journeyDay).
-JournalView buildJournalView(GameContent content, HeroState hero, int today) {
+JournalView buildJournalView(GameContent content, HeroState hero, int today, Iterable<int> openedThoughtDays) {
   final w = content.world;
   final start = DateTime.parse(hero.startDay);
   final s0 = DateTime.utc(start.year, start.month, start.day);
@@ -312,8 +312,8 @@ JournalView buildJournalView(GameContent content, HeroState hero, int today) {
     rows.add(r);
   }
 
-  // Утренние мысли: по одной на день пути, в начале дня.
-  for (var day = 1; day <= today; day++) {
+  // В прошедших днях показываем только сохранённые мысли. Сегодня доступна очередная.
+  for (final day in {...openedThoughtDays.where((day) => day < today), today}) {
     final t = DateTime(start.year, start.month, start.day + day - 1).millisecondsSinceEpoch;
     rows.add(JRow(kind: JKind.thought, t: t, day: day, order: -1, seq: -1)..thoughtDay = day);
   }
@@ -430,6 +430,12 @@ JournalView buildJournalView(GameContent content, HeroState hero, int today) {
       d.kmFrom = from == null ? km : math.min(from, km);
       d.kmTo = to == null ? km : math.max(to, km);
     }
+  }
+  if (today > 1 && !days.any((day) => day.day == today - 1)) {
+    // Заголовок вчерашнего дня нужен для ручной правки шагов даже без записей.
+    final date = DateTime(start.year, start.month, start.day + today - 2);
+    days.add(JDay(today - 1, date)..steps = hero.daySteps[_dayKey(date)] ?? 0);
+    days.sort((a, b) => a.day.compareTo(b.day));
   }
   return JournalView(rows: rows, chains: chains, days: days, today: today);
 }
