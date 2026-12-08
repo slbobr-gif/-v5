@@ -1323,6 +1323,7 @@ class Engine {
     // сцена: монеты, лишние спички, найденный коробок, пропажа из рюкзака (лапоть бережёт)
     var coinsD = 0;
     var gotMatches = 0;
+    final given = ((sc['give'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', toI(v)));
     var lost = <String, int>{};
     if (sc.isNotEmpty) {
       if (truthy(sc['coins'])) {
@@ -1349,13 +1350,17 @@ class Engine {
         lost = l.map((k, v) => MapEntry(k, toI((v as Map)['n'])));
       }
     }
+    if (given.isNotEmpty) giveItems(given, 'night');
     gain.forEach((k, v) {
       s.stats[k] = s.stats[k]! + v;
     });
     _clampStats();
     final mid = (mo['id'] as String?) ?? '';
     final sid = (sc['id'] as String?) ?? '';
-    _log(now, 'night', {'morning': mid, 'nightKind': kindId, 'gain': Map<String, int>.of(gain), 'scene': sid});
+    _log(now, 'night', {
+      'morning': mid, 'nightKind': kindId, 'gain': Map<String, int>.of(gain), 'scene': sid,
+      if (given.isNotEmpty) 'give': given,
+    });
     _camp(const <String, dynamic>{'id': ''}, now);
     s.stop = {
       'type': 'night',
@@ -1367,6 +1372,7 @@ class Engine {
       if (free) 'free': true,
       if (sid.isNotEmpty) 'scene': sid,
       if (coinsD != 0) 'coins': coinsD,
+      if (given.isNotEmpty) 'give': given,
       if (gotMatches > 0) 'gotMatches': gotMatches,
       if (lost.isNotEmpty) 'lost': lost,
     };

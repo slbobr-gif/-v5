@@ -62,8 +62,6 @@ class NotificationPlanner {
     return d;
   }
 
-  String _short(String s, int max) => s.length <= max ? s : '${s.substring(0, max - 1).trimRight()}…';
-
   List<PlannedNotification> plan(DateTime now) {
     final l = texts.l;
     final out = <PlannedNotification>[];
@@ -83,13 +81,13 @@ class NotificationPlanner {
     for (var d = 0; d < 7; d++) {
       final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
       final at = DateTime(day.year, day.month, day.day, profile.morningHour, profile.morningMinute);
-      if (!at.isAfter(now)) continue;
-      final t = content.thoughtForDay(journeyDayOf(at));
+      if (!at.isAfter(now) || profile.thoughtDays.containsKey(journeyDayOf(at))) continue;
       out.add(PlannedNotification(
         id: 100 + d,
         at: at,
         title: l.notifMorningTitle,
-        body: _short('«${t.quote}» — ${t.author}', 170),
+        // Заранее неизвестно, какую мысль игрок успеет открыть к этому утру.
+        body: l.notifMorningLocked,
       ));
     }
 

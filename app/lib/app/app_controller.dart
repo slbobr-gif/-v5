@@ -22,6 +22,11 @@ import 'ui_flags.dart';
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+int _journeyDay(String startDay, DateTime date) {
+  final start = DateTime.parse(startDay);
+  return DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
+}
+
 /// Что изменилось после выбора в событии — для экрана исхода.
 class OutcomeView {
   OutcomeView({
@@ -59,6 +64,7 @@ class AppModel {
   const AppModel({
     this.loading = true,
     this.error,
+    this.saveFailed = false,
     this.content,
     this.storage,
     this.profile,
@@ -73,6 +79,7 @@ class AppModel {
 
   final bool loading;
   final String? error;
+  final bool saveFailed;
   final GameContent? content;
   final Storage? storage;
   final Profile? profile;
@@ -118,6 +125,7 @@ class AppModel {
   AppModel copyWith({
     bool? loading,
     String? error,
+    bool? saveFailed,
     GameContent? content,
     Storage? storage,
     Profile? profile,
@@ -132,6 +140,7 @@ class AppModel {
       AppModel(
         loading: loading ?? this.loading,
         error: error ?? this.error,
+        saveFailed: saveFailed ?? this.saveFailed,
         content: content ?? this.content,
         storage: storage ?? this.storage,
         profile: profile ?? this.profile,
@@ -169,18 +178,19 @@ class AppController extends Notifier<AppModel> {
 
   // ------------------------------------------------ запуск
   Future<void> init() async {
+    state = const AppModel();
     try {
-      await _a.init();
       texts = NotificationTexts.ru();
       final prefs = await SharedPreferences.getInstance();
       final storage = Storage(prefs);
       final content = await loadGameContent();
-      final profile = storage.loadProfile();
       // С миром: старое сохранение (v1, до v5.3) переводится в v2 — снаряжение из inv переезжает в gear.
       final hero = storage.loadHero(content.world);
+      final profile = storage.loadProfile(journeyDay: hero == null ? null : _journeyDay(hero.startDay, DateTime.now()));
       if (hero != null) _dropBrokenStop(content, hero);
       _chosenLoadout = _readLoadout(storage.loadLoadout());
       state = state.copyWith(loading: false, content: content, storage: storage, profile: profile, hero: hero);
+      await _a.setConsent(profile.analyticsConsent);
       _a.event('app_open', {'has_journey': hero != null});
       _backfillNotebook();
       await refreshPermissions();
@@ -228,9 +238,22 @@ class AppController extends Notifier<AppModel> {
       ..email = email.trim()
       ..consent = consent;
     await _storage.saveProfile(p);
-    await _a.setProfile(email: p.email, consent: consent);
-    _a.event('profile_saved', {'has_email': p.email.isNotEmpty, 'consent': consent});
+    _a.event('profile_saved');
     state = state.copyWith(profile: p);
+  }
+
+  bool _changingAnalyticsConsent = false;
+  Future<void> setAnalyticsConsent(bool enabled) async {
+    if (_changingAnalyticsConsent) return;
+    _changingAnalyticsConsent = true;
+    try {
+      if (!enabled) await _a.setConsent(false);
+      await updateProfile((p) => p.analyticsConsent = enabled);
+      if (enabled) await _a.setConsent(true);
+      state = state.copyWith();
+    } finally {
+      _changingAnalyticsConsent = false;
+    }
   }
 
   Future<void> updateProfile(void Function(Profile p) change) async {
@@ -299,7 +322,7 @@ class AppController extends Notifier<AppModel> {
     if (h != null) {
       h.stepMul = v;
       await _save(h);
-      state = state.copyWith(hero: h);
+      if (identical(state.hero, h)) state = state.copyWith(hero: h);
     }
     _a.event('step_ratio_changed', {'mul': v});
   }
@@ -367,6 +390,7 @@ class AppController extends Notifier<AppModel> {
     final rndBefore = state.profile?.randomSeen ?? const <String>[];
     hero.randomBefore = rndAll.every(rndBefore.contains) ? [] : [...rndBefore];
     hero.nightSeen = [...?state.profile?.nightSeen]; // круг ночёвок не сбрасывается с новым путём
+    state.profile?.startThoughtJourney();
     state.profile?.challenge = null; // испытание привязано к пути — в новом выдаётся своё
     final def = defaultLoadout;
     final chosen = _chosenLoadout;
@@ -407,7 +431,7 @@ class AppController extends Notifier<AppModel> {
 
   // ------------------------------------------------ главная петля
   Future<void> refresh() async {
-    if (_syncing || state.hero == null) return;
+    if (_syncing || _resettingJourney || state.hero == null) return;
     _syncing = true;
     try {
       // Героя мог сохранить другой Flutter-движок (вторая MainActivity) — сначала берём его свежую копию,
@@ -417,7 +441,7 @@ class AppController extends Notifier<AppModel> {
       final hero = state.hero!;
       final ds = await _steps.dailySteps(days: 30);
       // Пока ждали шагомер, путь могли сбросить — не воскрешаем старого героя.
-      if (!identical(state.hero, hero)) return;
+      if (_resettingJourney || !identical(state.hero, hero)) return;
       // Движок создаём после ожидания: за это время выбор в событии мог сдвинуть состояние ГСЧ.
       final eng = Engine(content.world, hero);
       final coinsBefore = hero.coins;
@@ -450,9 +474,7 @@ class AppController extends Notifier<AppModel> {
       if (!noticedBefore && eng.noticed()) _a.event('bonus_noticed', {'km': hero.bonusKm.round()});
       if (added > 0) {
         _a.event('steps_synced', {
-          'added': added,
-          'sensor_today': ds.sensor[today] ?? 0,
-          'hc_today': ds.hc[today] ?? 0,
+          'added_b': Analytics.bucket(added, const [1, 1000, 3000, 5000, 10000, 20000]),
         });
       }
       if (goalCoins > 0) {
@@ -496,9 +518,7 @@ class AppController extends Notifier<AppModel> {
     final chapter = w.chapterAt(hero.pos);
     final kmTotal = (hero.maxPos / 1000).round();
     _a.event('day_summary', {
-      'yday_steps': ySteps,
       'yday_steps_b': Analytics.bucket(ySteps, const [1, 2000, 5000, 8000, 11000, 15000, 20000]),
-      'yday_km': (ySteps * eng.gameMetersPerStep() / 1000).round(),
       'ratio': hero.stepMul,
       'chapter': chapter,
       'km_total': kmTotal,
@@ -536,13 +556,14 @@ class AppController extends Notifier<AppModel> {
 
   // ------------------------------------------------ подписка (V5-52)
   /// Есть ли подписка. Оплаты пока нет: в тестовой сборке — переключатель в настройках (по умолчанию вкл.).
-  bool get premium => state.profile?.premiumTest ?? true;
+  bool get premium => testBuild && (state.profile?.premiumTest ?? true);
 
   Json get _access => ((content.world.balance['access'] as Map?) ?? const {}).cast<String, dynamic>();
   int get freeChapters => toI(_access['freeChapters'] ?? 99);
   int get freeThoughts => toI(_access['freeThoughts'] ?? 999);
 
   Future<void> setPremiumTest(bool v) async {
+    if (!testBuild) return;
     await updateProfile((p) => p.premiumTest = v);
     _a.event('premium_test', {'on': v});
   }
@@ -560,11 +581,11 @@ class AppController extends Notifier<AppModel> {
     return pos != null && pos >= w.chapterEndPos(freeChapters) - 1.0;
   }
 
-  /// Номер мысли (1..30) для дня пути — как в thoughtForDay.
-  int thoughtNumber(int day) {
-    final n = content.thoughts.length;
-    return n == 0 ? 1 : ((day - 1) % n + n) % n + 1;
-  }
+  int thoughtOrdinal(int day) => state.profile?.thoughtOrdinal(day) ?? 1;
+
+  Thought thoughtForDay(int day) => content.thoughtForDay(thoughtOrdinal(day));
+
+  int thoughtNumber(int day) => thoughtForDay(day).day;
 
   /// Мысль закрыта: без подписки доступны первые freeThoughts.
   bool thoughtLocked(int day) => !premium && thoughtNumber(day) > freeThoughts;
@@ -580,7 +601,7 @@ class AppController extends Notifier<AppModel> {
   }
 
   /// Оплаты ещё нет (RuStore — следующий шаг): в тестовой сборке монеты начисляются сразу.
-  static const testPurchases = true;
+  static const testPurchases = testBuild;
 
   void coinShopShown(String from) => _a.event('coin_shop_shown', {'from': from});
 
@@ -669,9 +690,6 @@ class AppController extends Notifier<AppModel> {
     await _storage.saveManualSteps(m);
     _a.event('manual_steps', {
       'day': day == today ? 'today' : 'yesterday',
-      'entered': n,
-      'auto': before,
-      'delta': n - before,
       'delta_b': Analytics.bucket(n - before, const [1, 1000, 3000, 5000, 10000, 20000]),
     });
     await refresh();
@@ -696,7 +714,7 @@ class AppController extends Notifier<AppModel> {
       c = generateChallenge(content, h, p, today);
       p.challenge = c;
       changed = true;
-      _a.event('challenge_new', {'kind': '${c['kind']}', 'target': toI(c['target']), 'steps': toI(c['steps'])});
+      _a.event('challenge_new', {'kind': '${c['kind']}', 'target': toI(c['target'])});
     }
     if (c['state'] == 'active') {
       if (challengeWaitsForWeekEnd(c) && c['failed'] != true && challengeBroken(h, c)) {
@@ -738,7 +756,7 @@ class AppController extends Notifier<AppModel> {
     _a.event('challenge_claimed', {'kind': '${c['kind']}', 'coins': toI(c['coins']), 'item': item});
     await updateProfile((_) {});
     await _save(h);
-    state = state.copyWith(hero: h);
+    if (identical(state.hero, h)) state = state.copyWith(hero: h);
     _tickChallenge();
   }
 
@@ -875,15 +893,27 @@ class AppController extends Notifier<AppModel> {
 
   /// Сохранить героя; если на диске запись новее (её сделал другой движок), не затирать, а перечитать.
   Future<void> _save(HeroState hero) async {
-    final ok = await _storage.saveHero(hero);
-    if (!ok && identical(state.hero, hero)) await _adoptFromDisk();
+    if (_resettingJourney) return;
+    try {
+      final ok = await _storage.saveHero(hero);
+      if (!identical(state.hero, hero) || _resettingJourney) return;
+      if (!ok && await _storage.heroChangedElsewhere()) {
+        await _adoptFromDisk();
+      } else if (state.saveFailed != !ok) {
+        state = state.copyWith(saveFailed: !ok);
+      }
+    } catch (_) {
+      if (identical(state.hero, hero) && !_resettingJourney) {
+        state = state.copyWith(saveFailed: true);
+      }
+    }
   }
 
   Future<void> _adoptFromDisk() async {
     final fresh = await _storage.loadHeroFresh(content.world);
-    if (fresh == null) return;
-    _dropBrokenStop(content, fresh);
-    state = state.copyWith(hero: fresh);
+    if (_resettingJourney) return;
+    if (fresh != null) _dropBrokenStop(content, fresh);
+    state = state.copyWith(hero: fresh, clearHero: fresh == null, saveFailed: false);
   }
 
   void _commit() {
@@ -1044,7 +1074,7 @@ class AppController extends Notifier<AppModel> {
   }
 
   /// Тестовая сборка: кнопка «Дальше» на вкладке «Путь» (V5-61).
-  static const testBuild = true;
+  static const testBuild = bool.fromEnvironment('PUTNIK_TEST_BUILD');
 
   /// Перенести героя к следующей остановке (событие, дух, место, ночлег): добавляем путь по 300 м,
   /// пока он не остановится. Показатели тратятся за путь как обычно; шаги дня не меняются.
@@ -1342,10 +1372,7 @@ class AppController extends Notifier<AppModel> {
   int journeyDay() {
     final hero = state.hero;
     if (hero == null) return 1;
-    final start = DateTime.parse(hero.startDay);
-    final now = DateTime.now();
-    final d = DateTime(now.year, now.month, now.day).difference(DateTime(start.year, start.month, start.day)).inDays;
-    return d + 1;
+    return _journeyDay(hero.startDay, DateTime.now());
   }
 
   // ------------------------------------------------ журнал
@@ -1354,23 +1381,30 @@ class AppController extends Notifier<AppModel> {
     final hero = state.hero;
     final content = state.content;
     if (hero == null || content == null) return null;
-    return buildJournalView(content, hero, journeyDay());
+    return buildJournalView(content, hero, journeyDay(), state.profile?.thoughtDays.keys ?? const []);
   }
 
-  bool thoughtSeenToday() => state.storage?.lastThoughtSeenDay() == today;
+  bool thoughtSeenToday() => state.profile?.thoughtDays.containsKey(journeyDay()) ?? false;
 
-  Future<void> markThoughtSeen(int day) async {
-    await _storage.setThoughtSeenDay(today);
+  /// Переходим к следующему номеру, когда игрок увидел открытую карточку утренней мысли.
+  Future<void> thoughtOpened(int day, int ordinal) async {
+    final profile = state.profile;
+    if (profile == null || state.hero == null || _resettingJourney) return;
+    if (ordinal != thoughtOrdinal(day) || thoughtLocked(day)) return;
+    final number = thoughtNumber(day);
+    _a.event('thought_opened', {'day': day, 'n': number});
+    if (day != journeyDay() || !profile.recordThoughtViewed(day, ordinal)) return;
+    final collection = profile.collected.putIfAbsent('thoughts', () => []);
+    final id = '$number';
+    if (!collection.contains(id)) collection.add(id);
     _a.event('thought_read', {'day': day});
-    state = state.copyWith();
+    // Номер, привязка к дню и коллекция записываются вместе.
+    await updateProfile((_) {});
   }
 
-  /// Мысль открыта (номер — 1..30); дочитана до конца — отдельным событием.
-  void thoughtOpened(int day) {
-    _a.event('thought_opened', {'day': day, 'n': thoughtNumber(day)});
-    _collect('thoughts', '${thoughtNumber(day)}');
+  void thoughtReadFull(int day, int number) {
+    _a.event('thought_read_full', {'day': day, 'n': number});
   }
-  void thoughtReadFull(int day) => _a.event('thought_read_full', {'day': day, 'n': thoughtNumber(day)});
 
   Map<String, Json> answers() => state.storage?.loadAnswers() ?? {};
 
@@ -1390,6 +1424,7 @@ class AppController extends Notifier<AppModel> {
   }
 
   bool shouldAskSurvey() {
+    if (!testBuild) return false;
     final p = state.profile;
     final hero = state.hero;
     if (p == null || hero == null || p.surveyAnswered) return false;
@@ -1397,21 +1432,28 @@ class AppController extends Notifier<AppModel> {
     return ch1Done || journeyDay() >= 8;
   }
 
+  bool _resettingJourney = false;
   Future<void> resetJourney() async {
-    _a.event('journey_reset');
-    await _storage.resetJourney();
-    await updateProfile((p) {
-      p.onboarded = false;
-      p.prologueRead = false;
-    });
-    _chosenLoadout = null;
-    // Герой и флаги входа меняются в одном кадре: главная снимается сразу (она не успеет открыть
-    // «Первый шаг» по сброшенному firstStepDone), а OnboardingFlow читает уже новые флаги:
-    // пролог → «Как играть» → рюкзак → первый шаг (docs/v5/09 §7.4).
-    state = state.copyWith(clearHero: true);
-    final flagsReset = ref.read(uiFlagsProvider.notifier).startOverAfterReset();
-    await _notify.replaceAll(const []);
-    await flagsReset;
+    if (_resettingJourney) return;
+    _resettingJourney = true;
+    try {
+      _a.event('journey_reset');
+      await _storage.resetJourney();
+      await updateProfile((p) {
+        p.onboarded = false;
+        p.prologueRead = false;
+      });
+      _chosenLoadout = null;
+      // Герой и флаги входа меняются в одном кадре: главная снимается сразу (она не успеет открыть
+      // «Первый шаг» по сброшенному firstStepDone), а OnboardingFlow читает уже новые флаги:
+      // пролог → «Как играть» → рюкзак → первый шаг (docs/v5/09 §7.4).
+      state = state.copyWith(clearHero: true, saveFailed: false);
+      final flagsReset = ref.read(uiFlagsProvider.notifier).startOverAfterReset();
+      await _notify.replaceAll(const []);
+      await flagsReset;
+    } finally {
+      _resettingJourney = false;
+    }
   }
 
   // ------------------------------------------------ уведомления
@@ -1441,10 +1483,7 @@ class AppController extends Notifier<AppModel> {
       hero: hero,
       profile: p,
       texts: t,
-      journeyDayOf: (d) {
-        final start = DateTime.parse(hero.startDay);
-        return DateTime(d.year, d.month, d.day).difference(DateTime(start.year, start.month, start.day)).inDays + 1;
-      },
+      journeyDayOf: (d) => _journeyDay(hero.startDay, d),
       sentPerDay: sent,
     ).plan(DateTime.fromMillisecondsSinceEpoch(nowMs));
     final planned = [

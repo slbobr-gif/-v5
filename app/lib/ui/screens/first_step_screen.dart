@@ -64,7 +64,7 @@ class _FirstStepScreenState extends ConsumerState<FirstStepScreen> {
     final m = ref.read(appProvider);
     final st = m.stepsStatus;
     Analytics.instance.event('first_step_done', {
-      'steps': _stepsSoFar(),
+      'walked': _stepsSoFar() > 0,
       'sensor_ok': st.sensorAvailable && st.activityPermission,
       'seconds': _clock.elapsed.inSeconds,
     });

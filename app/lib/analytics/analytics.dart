@@ -3,6 +3,8 @@
 // Ключ: --dart-define=APPMETRICA_KEY=... (в GitHub — секрет APPMETRICA_KEY).
 // Где взять: appmetrica.yandex.ru → «Добавить приложение» → «Ключ API» (см. docs/HOWTO-APK.md).
 
+import 'dart:async';
+
 import 'package:appmetrica_plugin/appmetrica_plugin.dart';
 
 class LoggedEvent {
@@ -26,42 +28,49 @@ class Analytics {
   static String get _cleanKey => _key.trim().replaceAll('"', '').replaceAll("'", '');
   static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
-  Future<void> init() async {
-    final key = _cleanKey;
-    if (key.isEmpty || !_uuid.hasMatch(key)) return;
-    try {
-      await AppMetrica.activate(AppMetricaConfig(key));
-      _active = true;
-    } catch (_) {
-      _active = false;
-    }
-  }
+  bool _activated = false;
+  bool _consentRequested = false;
+  Future<void> _consentChange = Future<void>.value();
 
-  /// Почта уходит в AppMetrica только как ID профиля и только при согласии.
-  Future<void> setProfile({required String email, required bool consent}) async {
-    if (!_active || !consent || email.isEmpty) return;
-    try {
-      await AppMetrica.setUserProfileID(email);
-    } catch (_) {}
+  Future<void> setConsent(bool granted) {
+    _consentRequested = granted;
+    if (!granted) _active = false;
+    return _consentChange = _consentChange.then((_) async {
+      final key = _cleanKey;
+      if (!_uuid.hasMatch(key)) return;
+      try {
+        if (!_activated && granted) {
+          await AppMetrica.activate(AppMetricaConfig(
+            key,
+            dataSendingEnabled: false,
+            locationTracking: false,
+            advIdentifiersTracking: false,
+            appOpenTrackingEnabled: false,
+          ));
+          _activated = true;
+        }
+        if (_activated) {
+          if (granted && _consentRequested) await AppMetrica.setUserProfileID(null);
+          await AppMetrica.setDataSendingEnabled(granted && _consentRequested);
+          _active = granted && _consentRequested;
+        }
+      } catch (_) {
+        _active = false;
+      }
+    });
   }
 
   void event(String name, [Map<String, Object> params = const {}]) {
-    log.add(LoggedEvent(DateTime.now(), name, params));
-    if (log.length > 300) log.removeRange(0, log.length - 300);
+    _record(name, params);
     if (!_active) return;
-    try {
-      if (params.isEmpty) {
-        AppMetrica.reportEvent(name);
-      } else {
-        AppMetrica.reportEventWithMap(name, params);
-      }
-    } catch (_) {}
+    final report = params.isEmpty ? AppMetrica.reportEvent(name) : AppMetrica.reportEventWithMap(name, params);
+    unawaited(report.catchError((Object _) {}));
   }
 
   /// Атрибуты профиля (одно значение на пользователя, новое затирает старое): глава, километры, монеты…
   /// Каждый атрибут сначала заводят в AppMetrica: Настройки → Атрибуты профилей (иначе значение не сохранится).
   Future<void> profileAttrs(Map<String, Object> attrs) async {
-    log.add(LoggedEvent(DateTime.now(), 'profile_attrs', attrs));
+    _record('profile_attrs', attrs);
     if (!_active || attrs.isEmpty) return;
     try {
       await AppMetrica.reportUserProfile(AppMetricaUserProfile([
@@ -72,6 +81,11 @@ class Analytics {
             AppMetricaStringAttribute.withValue(e.key, '${e.value}'),
       ]));
     } catch (_) {}
+  }
+
+  void _record(String name, Map<String, Object> params) {
+    log.add(LoggedEvent(DateTime.now(), name, params));
+    if (log.length > 300) log.removeRange(0, log.length - 300);
   }
 
   /// Корзина для числа: в отчёте AppMetrica видно распределение («100–199» монет), а не тысяча разных значений.

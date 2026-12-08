@@ -10,9 +10,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'finale_widgets.dart';
 
-/// Сцена открытки: финиш — море, остальное — город.
-String postcardArt(String placeId) =>
-    placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg';
+const _illustratedCities = {'tver', 'torzhok', 'novgorod', 'petrozavodsk', 'murmansk'};
 
 /// Оттенок главы поверх сцены, чтобы открытки разных глав отличались.
 Color _chapterTint(int ch) => switch (ch) {
@@ -23,6 +21,104 @@ Color _chapterTint(int ch) => switch (ch) {
       5 => const Color(0x335BB5E8),
       _ => const Color(0x333FD6CC),
     };
+
+/// Одна лицевая сторона для коллекции, просмотра и экспорта.
+class PostcardFace extends StatelessWidget {
+  const PostcardFace({super.key, required this.placeId, required this.title, this.chapter = 0});
+
+  final String placeId;
+  final String? title;
+  final int chapter;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        aspectRatio: 3 / 2,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final city = title;
+          final hasCityArt = _illustratedCities.contains(placeId);
+          return DecoratedBox(
+            decoration: const BoxDecoration(color: Color(0xFFE6CEA2)),
+            child: Padding(
+              padding: EdgeInsets.all(width * 0.024),
+              child: city == null
+                  ? const ColoredBox(
+                      color: Palette.inkHigh,
+                      child: Center(child: Text('?', style: TextStyle(fontSize: 28, color: Palette.parchmentDim))),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (hasCityArt)
+                                Image.asset('assets/art/postcards/$placeId.webp', fit: BoxFit.cover)
+                              else ...[
+                                Art(placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg'),
+                                ColoredBox(color: _chapterTint(chapter)),
+                              ],
+                            ],
+                          ),
+                        ),
+                        _PostcardCaption(city: city, width: width),
+                      ],
+                    ),
+            ),
+          );
+        }),
+      );
+}
+
+const _postcardInk = Color(0xFFFFE6B9);
+
+class _PostcardCaption extends StatelessWidget {
+  const _PostcardCaption({required this.city, required this.width});
+
+  final String city;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: width * 0.16,
+        alignment: Alignment.centerLeft,
+        padding: EdgeInsets.symmetric(horizontal: width * 0.045, vertical: width * 0.012),
+        color: const Color(0xFF163235),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: CustomPaint(
+            foregroundPainter: const _PostcardFlourish(),
+            child: Padding(
+              padding: EdgeInsets.only(bottom: width * 0.017),
+              child: Text(
+                city,
+                maxLines: 1,
+                style: TextStyle(fontFamily: 'Lobster', fontSize: width * 0.106, height: 1.1, color: _postcardInk),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _PostcardFlourish extends CustomPainter {
+  const _PostcardFlourish();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width * 0.24, size.height * 0.95)
+      ..quadraticBezierTo(size.width * 0.6, size.height * 0.86, size.width * 0.98, size.height * 0.88)
+      ..quadraticBezierTo(size.width * 0.6, size.height * 0.91, size.width * 0.24, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = _postcardInk);
+  }
+
+  @override
+  bool shouldRepaint(_PostcardFlourish oldDelegate) => false;
+}
 
 class PostcardCard extends StatelessWidget {
   const PostcardCard({super.key, required this.content, required this.placeId, this.day});
@@ -44,30 +140,7 @@ class PostcardCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: Gap.s),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              height: 170,
-              child: Stack(fit: StackFit.expand, children: [
-                Art(postcardArt(placeId)),
-                ColoredBox(color: _chapterTint(ch)),
-                Positioned(
-                  left: 12,
-                  bottom: 10,
-                  right: 12,
-                  child: Text(
-                    content.placeName(placeId),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.parchment,
-                      shadows: [Shadow(blurRadius: 8, color: Color(0xCC000000))],
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
+          PostcardFace(placeId: placeId, title: content.placeName(placeId), chapter: ch),
           const SizedBox(height: Gap.s),
           StoryText(
             '_${content.postcards[placeId] ?? ''}_',

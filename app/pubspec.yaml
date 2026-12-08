@@ -1,7 +1,7 @@
 name: putnik
 description: Путник — пешее путешествие от Кремля до Териберки на твоих шагах.
 publish_to: none
-version: 0.7.11+36
+version: 0.7.13+38
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -37,8 +37,15 @@ flutter:
     - assets/art/onboarding/
     - assets/art/intro/
     - assets/art/finale/
+    - assets/art/postcards/
+    - assets/art/events/
     - assets/art/items/
     - assets/art/zones/
     - assets/art/spirits/
     - assets/art/ui/
     - assets/audio/
+    - assets/fonts/Lobster-OFL.txt
+  fonts:
+    - family: Lobster
+      fonts:
+        - asset: assets/fonts/Lobster-Regular.ttf

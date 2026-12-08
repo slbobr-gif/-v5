@@ -60,7 +60,7 @@ class SubscriptionScreen extends ConsumerWidget {
               ]),
             ),
             const SizedBox(height: Gap.m),
-            if (!premium)
+            if (!premium && AppController.testPurchases)
               FilledButton(
                 onPressed: () => openPaywall(context, ref, 'settings'),
                 child: Text(l.paywallBuy),
@@ -91,16 +91,17 @@ class SubscriptionScreen extends ConsumerWidget {
               subtitle: l.subPaymentsSub,
               onTap: () => _open(context, ref, 'payments'),
             ),
-            _Tile(
-              icon: Icons.restore,
-              title: l.subRestore,
-              subtitle: l.subRestoreSub,
-              external: false,
-              onTap: () {
-                c.restorePurchases();
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.paywallSoon)));
-              },
-            ),
+            if (AppController.testPurchases)
+              _Tile(
+                icon: Icons.restore,
+                title: l.subRestore,
+                subtitle: l.subRestoreSub,
+                external: false,
+                onTap: () {
+                  c.restorePurchases();
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.paywallSoon)));
+                },
+              ),
             SectionHeader(l.subHowTitle),
             SectionCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

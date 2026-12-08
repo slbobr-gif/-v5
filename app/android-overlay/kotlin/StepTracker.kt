@@ -10,6 +10,8 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -23,31 +25,28 @@ import java.util.concurrent.TimeUnit
  * телефона; мы периодически читаем его и раскладываем прирост по локальным дням.
  */
 object StepTracker {
+    enum class SampleResult { SAVED, UNAVAILABLE, RETRY }
+
+    private data class Reading(val counter: Float, val timestampNanos: Long)
 
     /** Одно чтение счётчика. Блокирует поток до [timeoutMs]; вызывать не на главном потоке. */
-    fun readCounterBlocking(context: Context, timeoutMs: Long = 4000L): Float? {
-        if (Build.VERSION.SDK_INT >= 29 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return null
-        }
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
+    private fun readCounterBlocking(sm: SensorManager, sensor: Sensor, timeoutMs: Long = 4000L): Reading? {
         val thread = HandlerThread("putnik-steps").apply { start() }
         val latch = CountDownLatch(1)
-        var value: Float? = null
+        var value: Reading? = null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (event.values.isNotEmpty()) value = event.values[0]
+                if (event.values.isNotEmpty()) value = Reading(event.values[0], event.timestamp)
                 latch.countDown()
             }
 
             override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
         }
         try {
-            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, Handler(thread.looper))
-            latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, Handler(thread.looper))) {
+                return null
+            }
+            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return null
         } finally {
             sm.unregisterListener(listener)
             thread.quitSafely()
@@ -59,9 +58,25 @@ object StepTracker {
      * Чтение и запись — под одной блокировкой: иначе показание, снятое раньше, могло записаться позже
      * более свежего, счётчик «уменьшался», и это принималось за перезагрузку — весь счётчик шёл в зачёт ещё раз.
      */
-    fun sample(context: Context) = synchronized(StepStore.LOCK) {
-        val v = readCounterBlocking(context) ?: return@synchronized
-        StepStore(context).record(v, System.currentTimeMillis())
+    fun sample(context: Context): SampleResult = synchronized(StepStore.LOCK) {
+        if (Build.VERSION.SDK_INT >= 29 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return@synchronized SampleResult.UNAVAILABLE
+
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return@synchronized SampleResult.UNAVAILABLE
+        val reading = readCounterBlocking(sm, sensor) ?: return@synchronized SampleResult.RETRY
+        val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtimeNanos()
+        // The sensor's last step can belong to yesterday even when Android delivers it today.
+        val measuredAt = if (reading.timestampNanos in 1..elapsed) {
+            now - TimeUnit.NANOSECONDS.toMillis(elapsed - reading.timestampNanos)
+        } else now
+        val bootCount = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        if (StepStore(context).record(reading.counter, reading.timestampNanos, measuredAt, now, bootCount)) {
+            SampleResult.SAVED
+        } else SampleResult.RETRY
     }
 }
 
@@ -71,27 +86,33 @@ class StepStore(context: Context) {
 
     // Блокировка общая на процесс: StepWorker и экран читают датчик параллельно, и каждый создаёт
     // свой StepStore — @Synchronized на экземпляре не спасал от двойного зачёта одного прироста.
-    fun record(counter: Float, now: Long) = synchronized(LOCK) { recordLocked(counter, now) }
-
-    private fun recordLocked(counter: Float, now: Long) {
+    fun record(counter: Float, timestamp: Long, measuredAt: Long, now: Long, bootCount: Int): Boolean = synchronized(LOCK) {
+        if (!counter.isFinite() || counter < 0f) return@synchronized false
         val last = prefs.getFloat("lastCounter", -1f)
+        val previousBoot = prefs.getInt("bootCount", -1)
+        val rebooted = previousBoot >= 0 && bootCount >= 0 && previousBoot != bootCount
+        val sameBoot = previousBoot >= 0 && previousBoot == bootCount
+        val lastTimestamp = prefs.getLong("sensorTimestamp", 0L)
+        if (sameBoot && timestamp > 0 && timestamp < lastTimestamp) return@synchronized true
         val days = days().toMutableMap()
         if (last >= 0f) {
-            // Счётчик уменьшился — телефон перезагружался, всё, что насчитано с загрузки, — новые шаги.
-            var delta = if (counter < last) counter.toInt() else (counter - last).toInt()
+            // Credit the new counter after a reboot. Without a boot marker,
+            // keep the legacy fallback; a same-boot decrease only resets the baseline.
+            var delta = if (rebooted || (!sameBoot && counter < last)) counter.toInt() else (counter - last).toInt()
             if (delta < 0 || delta > 100_000) delta = 0
             if (delta > 0) {
-                val today = dayKey(now)
-                days[today] = (days[today] ?: 0) + delta
+                val sampleDay = dayKey(measuredAt)
+                days[sampleDay] = (days[sampleDay] ?: 0) + delta
             }
         }
         val cutoff = dayKey(now - 45L * 24 * 3600 * 1000)
         val kept = days.filterKeys { it >= cutoff }
         prefs.edit()
             .putFloat("lastCounter", counter)
-            .putLong("lastReadAt", now)
+            .putInt("bootCount", bootCount)
+            .putLong("sensorTimestamp", timestamp)
             .putString("days", JSONObject(kept as Map<*, *>).toString())
-            .apply()
+            .commit()
     }
 
     fun days(): Map<String, Int> {

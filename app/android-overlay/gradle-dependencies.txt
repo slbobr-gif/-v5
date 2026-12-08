@@ -8,20 +8,42 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
 
-// Постоянный тестовый ключ: обновления APK ставятся поверх и не стирают прогресс.
-// ТОЛЬКО для теста на друзьях. Для RuStore будет отдельный ключ из секретов.
+// The public test key is only for updates distributed to existing APK testers.
+val putnikStoreBuild = providers.environmentVariable("PUTNIK_STORE_BUILD").orNull == "true"
+fun putnikSigningValue(name: String): String =
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: error("Missing RuStore signing setting: $name")
+
+if (putnikStoreBuild) {
+    // Flutter passes dart-defines as comma-separated Base64 values.
+    val testDefine = "UFVUTklLX1RFU1RfQlVJTEQ9dHJ1ZQ==" // PUTNIK_TEST_BUILD=true
+    require(providers.gradleProperty("dart-defines").orNull.orEmpty().split(',').none { it == testDefine }) {
+        "RuStore APK cannot enable test features"
+    }
+}
+
 android {
     signingConfigs {
-        create("putnikTest") {
-            storeFile = file("putnik-test.jks")
-            storePassword = "putnik-test"
-            keyAlias = "putnik"
-            keyPassword = "putnik-test"
+        if (putnikStoreBuild) {
+            create("putnikStore") {
+                storeFile = file(putnikSigningValue("PUTNIK_KEYSTORE"))
+                require(storeFile?.isFile == true) { "RuStore keystore file is missing" }
+                storePassword = putnikSigningValue("PUTNIK_STORE_PASSWORD")
+                keyAlias = putnikSigningValue("PUTNIK_KEY_ALIAS")
+                keyPassword = putnikSigningValue("PUTNIK_KEY_PASSWORD")
+            }
+        } else {
+            create("putnikTest") {
+                storeFile = file("putnik-test.jks")
+                storePassword = "putnik-test"
+                keyAlias = "putnik"
+                keyPassword = "putnik-test"
+            }
         }
     }
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("putnikTest")
+            signingConfig = signingConfigs.getByName(if (putnikStoreBuild) "putnikStore" else "putnikTest")
             // Тестовая сборка без R8: он вырезал конструктор базы WorkManager (WorkDatabase_Impl),
             // и приложение падало при запуске. APK станет на пару МБ больше — для теста неважно.
             isMinifyEnabled = false

@@ -95,7 +95,7 @@ String _chainName(AppLocalizations l, AppController c, JChain ch) {
 
 /// Заголовок строки ленты (null — служебная запись, в журнале не показывается).
 String? _title(AppLocalizations l, AppController c, JRow r) {
-  if (r.kind == JKind.thought) return l.journalThoughtTitle(r.thoughtDay ?? r.day);
+  if (r.kind == JKind.thought) return l.journalThoughtTitle(c.thoughtNumber(r.thoughtDay ?? r.day));
   final e = r.entry;
   if (e == null) return null;
   final d = e.data;
@@ -247,7 +247,8 @@ class _JournalTabState extends ConsumerState<JournalTab> {
         for (final id in d.rows.reversed)
           if (visibleIds.contains(id)) v.rows[id],
       ];
-      if (rs.isEmpty) continue;
+      final showStepEditor = _tab == 'all' && !_advOn && chain == null && c.canEditSteps(dayKey(d.date));
+      if (rs.isEmpty && !showStepEditor) continue;
       items.add(_Item.day(d, rs.where(_isNew).length));
       for (final r in rs) {
         items.add(_Item.row(r));
@@ -486,7 +487,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                               sub: r.kind == JKind.thought
                                   ? (c.thoughtLocked(r.thoughtDay ?? r.day)
                                       ? l.thoughtLockedTitle(c.thoughtNumber(r.thoughtDay ?? r.day))
-                                      : '«${c.content.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
+                                      : '«${c.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
                                   : (r.choice == null ? null : '«${r.choice}»'),
                               meta: r.kind == JKind.thought ? '' : _meta(l, r),
                               isNew: _isNew(r),

@@ -84,14 +84,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return HomeCoach(
       tab: _tab,
       child: Scaffold(
-        body: IndexedStack(
-          index: _tab,
+        body: Column(
           children: [
-            // «Карта» в ленте главы переключает на вкладку карты
-            PathTab(onOpenMap: () => _go(1)),
-            const MapTab(),
-            const HeroTab(),
-            JournalTab(newSince: _journalSince ?? flags.journalReadAt),
+            if (m.saveFailed)
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(Gap.s),
+                  child: Text(l.saveFailed, textAlign: TextAlign.center),
+                ),
+              ),
+            Expanded(
+              child: IndexedStack(
+                index: _tab,
+                children: [
+                  // «Карта» в ленте главы переключает на вкладку карты
+                  PathTab(onOpenMap: () => _go(1)),
+                  const MapTab(),
+                  const HeroTab(),
+                  JournalTab(newSince: _journalSince ?? flags.journalReadAt),
+                ],
+              ),
+            ),
           ],
         ),
         bottomNavigationBar: _DockBar(
@@ -984,7 +998,7 @@ class _ThoughtCard extends ConsumerWidget {
     ref.watch(appProvider);
     final c = ref.read(appProvider.notifier);
     final day = c.journeyDay();
-    final t = c.content.thoughtForDay(day);
+    final t = c.thoughtForDay(day);
     final seen = c.thoughtSeenToday();
     return SectionCard(
       highlighted: !seen,

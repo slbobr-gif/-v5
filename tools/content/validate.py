@@ -539,7 +539,7 @@ if postcards:
 
 # --- ночёвки (25.11): сцены по главам, эффекты — только известные ключи
 nights = load("nights.json", [])
-NIGHT_KEYS = {"id", "ch", "title", "text", "satiety", "water", "warmth", "coins", "burn", "giveMatches", "lose", "shelter", "kind"}
+NIGHT_KEYS = {"id", "ch", "title", "text", "satiety", "water", "warmth", "coins", "burn", "giveMatches", "give", "giftText", "lose", "shelter", "kind"}
 seen_n = set()
 for nt in nights:
     nw = f"nights.json:{nt.get('id')}"
@@ -558,6 +558,15 @@ for nt in nights:
     for it in (nt.get("lose") or {}):
         if it not in items:
             errors.append(f"{nw}: lose — нет предмета {it!r}")
+    gifts = nt.get("give", {})
+    if not isinstance(gifts, dict) or any(
+        item not in items or type(quantity) is not int or quantity < 1
+        for item, quantity in gifts.items()
+    ):
+        errors.append(f"{nw}: give — нужны существующие предметы и положительное количество")
+    gift_text = nt.get("giftText", "")
+    if not isinstance(gift_text, str) or bool(gift_text.strip()) != bool(gifts):
+        errors.append(f"{nw}: текст о подарке должен соответствовать выдаче предмета")
     if nt.get("shelter") not in (None, "roof", "open"):
         errors.append(f"{nw}: shelter — roof или open")
     if nt.get("kind") not in (None, "warm", "mild", "cool", "cold"):
