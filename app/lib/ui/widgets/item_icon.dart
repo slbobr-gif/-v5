@@ -38,7 +38,7 @@ class AssetIndex {
   }
 }
 
-/// SVG из первого существующего файла списка; если нет ни одного — [fallback].
+/// Картинка из первого существующего файла списка; если нет ни одного — [fallback].
 class FallbackArt extends StatelessWidget {
   const FallbackArt({
     super.key,
@@ -60,6 +60,9 @@ class FallbackArt extends StatelessWidget {
   Widget _build(Set<String> have) {
     final path = AssetIndex.pick(have, candidates);
     if (path == null) return _empty();
+    if (!path.endsWith('.svg')) {
+      return Image.asset(path, width: width, height: height, fit: fit, errorBuilder: (context, error, stackTrace) => _empty());
+    }
     return SvgPicture.asset(
       path,
       width: width,
@@ -92,7 +95,7 @@ IconData _typeIcon(String type) => switch (type) {
       _ => Icons.category_outlined,
     };
 
-/// Значок предмета `assets/art/items/<id>.svg` (кабошон уже в файле). Нет файла — круглый значок по типу.
+/// Иллюстрация предмета, с запасным SVG или значком по типу.
 class ItemIcon extends StatelessWidget {
   const ItemIcon(this.id, {super.key, this.size = 40, this.type = 'tool', this.hot = false, this.dim = false});
 
@@ -115,7 +118,7 @@ class ItemIcon extends StatelessWidget {
       child: Icon(_typeIcon(type), size: size * 0.5, color: Palette.parchmentDim),
     );
     Widget icon = FallbackArt(
-      candidates: ['assets/art/items/$id.svg'],
+      candidates: ['assets/art/items/$id.webp', 'assets/art/items/$id.svg'],
       width: size,
       height: size,
       fit: BoxFit.contain,

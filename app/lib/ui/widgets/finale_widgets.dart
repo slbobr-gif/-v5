@@ -108,8 +108,8 @@ class MedalData {
 const _medalFront = 'assets/art/finale/medal_front.webp';
 const _medalBack = 'assets/art/finale/medal_back.webp';
 const _medalRibbon = 'assets/art/finale/medal_ribbon.webp';
-const _engrave = Color(0xFF4A3408);
-const _engraveDim = Color(0xFF6E4E12);
+const _engrave = Color(0xFFFFE6B2);
+const _engraveDim = Color(0xFFE0C18F);
 
 /// Лицевая сторона медали без ленты (для главной и окна «Путь пройден»).
 class MedalFace extends StatelessWidget {
@@ -201,15 +201,25 @@ class _MedalViewState extends State<MedalView> {
         alignment: Alignment.center,
         children: [
           Image.asset(_medalBack, width: s, height: s, fit: BoxFit.contain),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              line(l.statKm(fmtKm(d.distKm)), l.medalBackDist),
-              SizedBox(height: s * 0.02),
-              line(groupInt(d.steps), l.medalBackSteps),
-              SizedBox(height: s * 0.02),
-              line(l.statDays(d.days), l.medalBackDays),
-            ],
+          Align(
+            alignment: const Alignment(0, 0.13),
+            child: SizedBox(
+              width: s * 0.64,
+              height: s * 0.52,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    line(l.statKm(fmtKm(d.distKm)), l.medalBackDist),
+                    SizedBox(height: s * 0.02),
+                    line(groupInt(d.steps), l.medalBackSteps),
+                    SizedBox(height: s * 0.02),
+                    line(l.statDays(d.days), l.medalBackDays),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
