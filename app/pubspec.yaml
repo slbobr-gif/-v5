@@ -38,15 +38,14 @@ flutter:
     - assets/art/intro/
     - assets/art/finale/
     - assets/art/postcards/
+    - assets/art/events/
     - assets/art/items/
     - assets/art/zones/
     - assets/art/spirits/
     - assets/art/ui/
     - assets/audio/
-    - assets/fonts/CormorantGaramond-OFL.txt
+    - assets/fonts/Lobster-OFL.txt
   fonts:
-    - family: Cormorant Postcard
+    - family: Lobster
       fonts:
-        - asset: assets/fonts/CormorantGaramond-SemiBoldItalic.ttf
-          weight: 600
-          style: italic
+        - asset: assets/fonts/Lobster-Regular.ttf

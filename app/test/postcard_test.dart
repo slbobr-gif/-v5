@@ -22,9 +22,10 @@ void main() {
     expect(size.width / size.height, closeTo(1.5, 0.001));
     final city = find.descendant(of: face, matching: find.text('Великий Новгород'));
     expect(city, findsOneWidget);
-    expect(tester.widget<Text>(city).style?.fontFamily, 'Cormorant Postcard');
-    final art = tester.widget<Image>(find.descendant(of: face, matching: find.byType(Image)));
-    expect((art.image as AssetImage).assetName, 'assets/art/postcards/novgorod.webp');
+    expect(tester.widget<Text>(city).style?.fontFamily, 'Lobster');
+    final art = find.descendant(of: face, matching: find.byType(Image));
+    expect((tester.widget<Image>(art).image as AssetImage).assetName, 'assets/art/postcards/novgorod.webp');
+    expect(tester.getRect(art).bottom, lessThan(tester.getRect(city).top));
     expect(tester.takeException(), isNull);
   });
 

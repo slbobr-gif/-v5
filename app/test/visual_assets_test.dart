@@ -5,6 +5,7 @@ import 'package:putnik/data/content_repository.dart';
 import 'package:putnik/l10n/app_localizations.dart';
 import 'package:putnik/ui/widgets/finale_widgets.dart';
 import 'package:putnik/ui/widgets/item_icon.dart';
+import 'package:putnik/ui/widgets/spirit_card.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,18 @@ void main() {
     expect(index.listAssets(), containsAll([
       for (final id in content.world.items.keys) 'assets/art/items/$id.webp',
     ]));
+  });
+
+  test('для согласованных событий Лешего игра берёт иллюстрацию сцены', () async {
+    final content = await loadGameContent();
+    final index = await AssetManifest.loadFromAssetBundle(rootBundle);
+    final assets = index.listAssets().toSet();
+    for (final id in ['ch1_leshy_first_forest', 'fq_leshy_s4']) {
+      final event = content.world.eventsById[id]!;
+      expect(AssetIndex.pick(assets, eventArtCandidates(event)), 'assets/art/events/$id.webp');
+    }
+    final bannik = content.world.eventsById['ch1_bannik_first_steam']!;
+    expect(AssetIndex.pick(assets, eventArtCandidates(bannik)), 'assets/art/spirits/bannik_neutral.svg');
   });
 
   testWidgets('оборот медали показывает данные игрока и переворачивается обратно', (tester) async {

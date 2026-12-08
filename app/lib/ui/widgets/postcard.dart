@@ -46,51 +46,78 @@ class PostcardFace extends StatelessWidget {
                       color: Palette.inkHigh,
                       child: Center(child: Text('?', style: TextStyle(fontSize: 28, color: Palette.parchmentDim))),
                     )
-                  : Stack(
-                      fit: StackFit.expand,
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (hasCityArt)
-                          Image.asset('assets/art/postcards/$placeId.webp', fit: BoxFit.cover)
-                        else ...[
-                          Art(placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg'),
-                          ColoredBox(color: _chapterTint(chapter)),
-                        ],
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0x000B1C1D), Color(0x000B1C1D), Color(0xF00B1C1D)],
-                              stops: [0, 0.46, 1],
-                            ),
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (hasCityArt)
+                                Image.asset('assets/art/postcards/$placeId.webp', fit: BoxFit.cover)
+                              else ...[
+                                Art(placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg'),
+                                ColoredBox(color: _chapterTint(chapter)),
+                              ],
+                            ],
                           ),
                         ),
-                        Positioned(
-                          left: width * 0.045,
-                          right: width * 0.045,
-                          bottom: width * 0.024,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              city,
-                              style: TextStyle(
-                                fontFamily: 'Cormorant Postcard',
-                                fontWeight: FontWeight.w600,
-                                fontStyle: FontStyle.italic,
-                                fontSize: width * 0.139,
-                                height: 1.12,
-                                color: const Color(0xFFFFE6B9),
-                                shadows: const [Shadow(blurRadius: 5, color: Color(0xE6000000))],
-                              ),
-                            ),
-                          ),
-                        ),
+                        _PostcardCaption(city: city, width: width),
                       ],
                     ),
             ),
           );
         }),
       );
+}
+
+const _postcardInk = Color(0xFFFFE6B9);
+
+class _PostcardCaption extends StatelessWidget {
+  const _PostcardCaption({required this.city, required this.width});
+
+  final String city;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: width * 0.16,
+        alignment: Alignment.centerLeft,
+        padding: EdgeInsets.symmetric(horizontal: width * 0.045, vertical: width * 0.012),
+        color: const Color(0xFF163235),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: CustomPaint(
+            foregroundPainter: const _PostcardFlourish(),
+            child: Padding(
+              padding: EdgeInsets.only(bottom: width * 0.017),
+              child: Text(
+                city,
+                maxLines: 1,
+                style: TextStyle(fontFamily: 'Lobster', fontSize: width * 0.106, height: 1.1, color: _postcardInk),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _PostcardFlourish extends CustomPainter {
+  const _PostcardFlourish();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width * 0.24, size.height * 0.95)
+      ..quadraticBezierTo(size.width * 0.6, size.height * 0.86, size.width * 0.98, size.height * 0.88)
+      ..quadraticBezierTo(size.width * 0.6, size.height * 0.91, size.width * 0.24, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = _postcardInk);
+  }
+
+  @override
+  bool shouldRepaint(_PostcardFlourish oldDelegate) => false;
 }
 
 class PostcardCard extends StatelessWidget {
