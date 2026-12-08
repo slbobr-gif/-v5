@@ -10,9 +10,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'finale_widgets.dart';
 
-/// Сцена открытки: финиш — море, остальное — город.
-String postcardArt(String placeId) =>
-    placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg';
+const _illustratedCities = {'tver', 'torzhok', 'novgorod', 'petrozavodsk', 'murmansk'};
 
 /// Оттенок главы поверх сцены, чтобы открытки разных глав отличались.
 Color _chapterTint(int ch) => switch (ch) {
@@ -23,6 +21,77 @@ Color _chapterTint(int ch) => switch (ch) {
       5 => const Color(0x335BB5E8),
       _ => const Color(0x333FD6CC),
     };
+
+/// Одна лицевая сторона для коллекции, просмотра и экспорта.
+class PostcardFace extends StatelessWidget {
+  const PostcardFace({super.key, required this.placeId, required this.title, this.chapter = 0});
+
+  final String placeId;
+  final String? title;
+  final int chapter;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        aspectRatio: 3 / 2,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final city = title;
+          final hasCityArt = _illustratedCities.contains(placeId);
+          return DecoratedBox(
+            decoration: const BoxDecoration(color: Color(0xFFE6CEA2)),
+            child: Padding(
+              padding: EdgeInsets.all(width * 0.024),
+              child: city == null
+                  ? const ColoredBox(
+                      color: Palette.inkHigh,
+                      child: Center(child: Text('?', style: TextStyle(fontSize: 28, color: Palette.parchmentDim))),
+                    )
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (hasCityArt)
+                          Image.asset('assets/art/postcards/$placeId.webp', fit: BoxFit.cover)
+                        else ...[
+                          Art(placeId == 'teriberka' ? 'assets/art/scenes/lake.svg' : 'assets/art/scenes/town.svg'),
+                          ColoredBox(color: _chapterTint(chapter)),
+                        ],
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x000B1C1D), Color(0x000B1C1D), Color(0xF00B1C1D)],
+                              stops: [0, 0.46, 1],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: width * 0.045,
+                          right: width * 0.045,
+                          bottom: width * 0.024,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              city,
+                              style: TextStyle(
+                                fontFamily: 'Cormorant Postcard',
+                                fontWeight: FontWeight.w600,
+                                fontStyle: FontStyle.italic,
+                                fontSize: width * 0.139,
+                                height: 1.12,
+                                color: const Color(0xFFFFE6B9),
+                                shadows: const [Shadow(blurRadius: 5, color: Color(0xE6000000))],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          );
+        }),
+      );
+}
 
 class PostcardCard extends StatelessWidget {
   const PostcardCard({super.key, required this.content, required this.placeId, this.day});
@@ -44,30 +113,7 @@ class PostcardCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: Gap.s),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              height: 170,
-              child: Stack(fit: StackFit.expand, children: [
-                Art(postcardArt(placeId)),
-                ColoredBox(color: _chapterTint(ch)),
-                Positioned(
-                  left: 12,
-                  bottom: 10,
-                  right: 12,
-                  child: Text(
-                    content.placeName(placeId),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.parchment,
-                      shadows: [Shadow(blurRadius: 8, color: Color(0xCC000000))],
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
+          PostcardFace(placeId: placeId, title: content.placeName(placeId), chapter: ch),
           const SizedBox(height: Gap.s),
           StoryText(
             '_${content.postcards[placeId] ?? ''}_',

@@ -37,8 +37,16 @@ flutter:
     - assets/art/onboarding/
     - assets/art/intro/
     - assets/art/finale/
+    - assets/art/postcards/
     - assets/art/items/
     - assets/art/zones/
     - assets/art/spirits/
     - assets/art/ui/
     - assets/audio/
+    - assets/fonts/CormorantGaramond-OFL.txt
+  fonts:
+    - family: Cormorant Postcard
+      fonts:
+        - asset: assets/fonts/CormorantGaramond-SemiBoldItalic.ttf
+          weight: 600
+          style: italic

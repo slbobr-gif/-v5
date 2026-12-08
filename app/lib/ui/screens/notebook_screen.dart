@@ -229,17 +229,27 @@ class _Grid extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.l),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 170,
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: cat == 'postcards' ? 240 : 170,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.82,
+        childAspectRatio: cat == 'postcards' ? 3 / 2 : 0.82,
       ),
       itemCount: entries.length,
       itemBuilder: (_, i) {
         final e = entries[i];
         final open = seen.contains(e.id);
-        final art = cat == 'postcards' ? postcardArt(e.id) : e.art;
+        if (cat == 'postcards') {
+          return Semantics(
+            label: open ? null : l.nbUnknown,
+            excludeSemantics: !open,
+            child: InkWell(
+              onTap: open ? () => onTap(e) : null,
+              child: PostcardFace(placeId: e.id, title: open ? e.title : null, chapter: e.chapter),
+            ),
+          );
+        }
+        final art = e.art;
         Widget pic = art == null ? const SizedBox.shrink() : Art(art, fit: BoxFit.cover);
         if (!open) {
           pic = ColorFiltered(
