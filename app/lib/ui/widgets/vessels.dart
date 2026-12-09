@@ -48,29 +48,13 @@ class VesselsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: semanticsLabel,
-      child: ExcludeSemantics(
-        // heightFactor: 1 — в ограниченной по высоте ячейке Center не растягивается на всю высоту;
-        // размер полотна задают ConstrainedBox + AspectRatio (иначе CustomPaint получил бы 0×0).
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 248),
-            child: AspectRatio(
-              aspectRatio: 272 / 184,
-              child: CustomPaint(
-                painter: VesselsPainter(
-                  satiety: satiety,
-                  water: water,
-                  warmth: warmth,
-                  dangerBelow: dangerBelow,
-                  bonusAt: bonusAt,
-                  bonus: bonus,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: Row(children: [
+        Expanded(child: JourneyVitalTile(kind: 'satiety', label: satiety.label, value: satiety.value, max: 100, threshold: dangerBelow)),
+        const SizedBox(width: 6),
+        Expanded(child: JourneyVitalTile(kind: 'water', label: water.label, value: water.value, max: 100, threshold: dangerBelow)),
+        const SizedBox(width: 6),
+        Expanded(child: JourneyVitalTile(kind: 'warmth', label: warmth.label, value: warmth.value, max: 100, threshold: dangerBelow)),
+      ]),
     );
   }
 }
@@ -446,4 +430,90 @@ class VesselsPainter extends CustomPainter {
       old.bonus != bonus ||
       old.dangerBelow != dangerBelow ||
       old.bonusAt != bonusAt;
+}
+
+/// Общая плитка показателя для «Пути» и «Рюкзака». Состояние рисуется из фактического значения.
+class JourneyVitalTile extends StatelessWidget {
+  const JourneyVitalTile({super.key, required this.kind, required this.label, required this.value, required this.max, required this.threshold});
+  final String kind, label;
+  final double value, max, threshold;
+  @override
+  Widget build(BuildContext context) {
+    final level = (value / (max > 0 ? max : 100)).clamp(0.0, 1.0).toDouble();
+    final danger = value < threshold;
+    final color = danger ? Palette.coralLine : Palette.accent;
+    return Tooltip(
+      message: '$label ${value.round()}%',
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: cardDecoration(radius: 12, highlighted: danger),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 54, width: 64, child: CustomPaint(painter: _JourneyVitalPainter(kind, level))),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+          Text('${value.round()}%', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),
+          const SizedBox(height: 4),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: level, minHeight: 5, color: color, backgroundColor: Palette.inkHigh)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _JourneyVitalPainter extends CustomPainter {
+  _JourneyVitalPainter(this.kind, this.level);
+  final String kind;
+  final double level;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 80, size.height / 72);
+    Paint fill(int color) => Paint()..color = Color(color);
+    Paint edge(int color, double width) => Paint()..color = Color(color)..style = PaintingStyle.stroke..strokeWidth = width..strokeCap = StrokeCap.round;
+    if (kind == 'satiety') {
+      final bowl = Path()..moveTo(7, 29)..cubicTo(10, 64, 30, 66, 40, 66)..cubicTo(57, 66, 71, 55, 73, 29)..close();
+      canvas.drawPath(bowl, Paint()..shader = const LinearGradient(colors: [Color(0xFFB88A53), Color(0xFF67452C), Color(0xFF35261E)]).createShader(const Rect.fromLTWH(7, 29, 66, 37)));
+      canvas.drawOval(const Rect.fromLTWH(7, 18, 66, 25), fill(0xFF4F3528));
+      final count = (level * 44).round();
+      final rng = math.Random(19);
+      for (var i = 0; i < count; i++) {
+        final t = rng.nextDouble() * math.pi * 2;
+        final r = math.sqrt(rng.nextDouble());
+        final x = 40 + math.cos(t) * r * (6 + 23 * level);
+        final y = 33 + math.sin(t) * r * (2 + 7 * level) - level * 4;
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 4.5, height: 2.8), fill(i.isEven ? 0xFFE9C489 : 0xFFB48A52));
+      }
+      canvas.drawOval(const Rect.fromLTWH(7, 18, 66, 25), edge(0xFFC19A64, 2));
+      canvas.drawPath(bowl, edge(0xFF473225, 1));
+    } else if (kind == 'water') {
+      final body = RRect.fromRectAndRadius(const Rect.fromLTWH(21, 17, 38, 49), const Radius.circular(11));
+      canvas.drawRRect(body, Paint()..shader = const LinearGradient(colors: [Color(0xFF273F44), Color(0xFF889B99), Color(0xFF203B42)]).createShader(const Rect.fromLTWH(21, 17, 38, 49)));
+      canvas.save();
+      canvas.clipRRect(body);
+      canvas.drawRect(Rect.fromLTRB(22, 65 - 46 * level, 58, 65), fill(0xFF417F91));
+      if (level > 0) canvas.drawLine(Offset(23, 65 - 46 * level), Offset(57, 65 - 46 * level), edge(0xFF9AC9CF, 1.3));
+      canvas.restore();
+      canvas.drawRRect(body, edge(0xFFB7C2B9, 1.2));
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(31, 8, 18, 11), const Radius.circular(3)), fill(0xFFB18A50));
+      canvas.drawLine(const Offset(27, 24), const Offset(27, 57), edge(0x88E4E7DB, 2));
+    } else {
+      final glass = RRect.fromRectAndRadius(const Rect.fromLTWH(25, 20, 30, 38), const Radius.circular(8));
+      canvas.drawRRect(glass, fill(0xFF393D36));
+      canvas.drawRRect(glass, Paint()..shader = RadialGradient(colors: [Color.lerp(const Color(0xFF40362A), const Color(0xFFFFDB8D), level)!, const Color(0xFF56402A)]).createShader(const Rect.fromLTWH(25, 20, 30, 38)));
+      if (level > 0) {
+        final flame = Path()..moveTo(40, 53)..cubicTo(27, 49, 37, 37, 40, 53 - 30 * level)..cubicTo(43, 41, 52, 48, 40, 53)..close();
+        canvas.drawPath(flame, fill(0xFFFFD18B));
+      }
+      canvas.drawRRect(glass, edge(0xFFB8945E, 2));
+      canvas.drawLine(const Offset(29, 22), const Offset(51, 56), edge(0xFF7C6549, 1.5));
+      canvas.drawLine(const Offset(51, 22), const Offset(29, 56), edge(0xFF7C6549, 1.5));
+      canvas.drawArc(const Rect.fromLTWH(29, 2, 22, 24), math.pi, math.pi, false, edge(0xFFB69D72, 2));
+      for (final y in [13.0, 58.0]) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(19, y, 42, 8), const Radius.circular(3)), fill(0xFF60513C));
+        canvas.drawLine(Offset(22, y + 1), Offset(58, y + 1), edge(0xFFBA9E6C, 1.5));
+      }
+    }
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _JourneyVitalPainter oldDelegate) => oldDelegate.kind != kind || oldDelegate.level != level;
 }

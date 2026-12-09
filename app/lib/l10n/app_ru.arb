@@ -27,7 +27,7 @@
   "permContinueAnyway": "Продолжить без шагов",
   "prologueTitle": "ПРОЛОГ",
   "tabPath": "Путь",
-  "tabHero": "Герой",
+  "tabHero": "Рюкзак",
   "tabJournal": "Журнал",
   "chapterLabel": "Глава {n}",
   "@chapterLabel": {
@@ -274,7 +274,7 @@
       }
     }
   },
-  "heroTitle": "Герой",
+  "heroTitle": "Рюкзак",
   "backpack": "Рюкзак",
   "backpackEmpty": "Рюкзак пуст. Загляни в лавку на ближайшем привале.",
   "gear": "Снаряжение",

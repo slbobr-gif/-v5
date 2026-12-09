@@ -18,6 +18,7 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_button.dart';
 import '../widgets/item_icon.dart';
+import '../widgets/vessels.dart';
 import 'coin_shop_screen.dart';
 import 'overflow_screens.dart' show OverflowRoute;
 
@@ -25,13 +26,13 @@ import 'overflow_screens.dart' show OverflowRoute;
 const _note = Color(0xFFCFC8B3);
 
 /// Фон строки действий и плашки «горит».
-const _panelBg = Color(0xFF132331);
+const _panelBg = Palette.inkRaised;
 const _hotBg = Color(0xFF211A1F);
 const _hotLine = Color(0xFF7A4A42);
 
 /// Пунктир пустой ячейки и её подпись.
-const _emptyLine = Color(0xFF3B4F66);
-const _emptyText = Color(0xFF56677A);
+const _emptyLine = Palette.chipLine;
+const _emptyText = Palette.parchmentDim;
 
 /// Метка «дар» (фиолетовый — цвет духов на карте).
 const _giftText = Color(0xFFB9A6F0);
@@ -372,22 +373,12 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               for (var i = 0; i < statKeys.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: _StatTile(
+                  child: JourneyVitalTile(
+                    kind: statKeys[i],
                     label: _statName(l, statKeys[i]),
-                    asset: 'stat_${statKeys[i]}',
                     value: hero.stats[statKeys[i]] ?? 0.0,
                     max: eng.maxStat,
                     threshold: eng.dangerBelow,
-                    color: switch (statKeys[i]) {
-                      'satiety' => Palette.satiety,
-                      'water' => Palette.water,
-                      _ => Palette.warmth,
-                    },
-                    icon: switch (statKeys[i]) {
-                      'satiety' => Icons.restaurant,
-                      'water' => Icons.water_drop_outlined,
-                      _ => Icons.local_fire_department_outlined,
-                    },
                   ),
                 ),
               ],
@@ -1347,7 +1338,7 @@ class _GiftLine extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: Palette.zoneWild),
+                      border: Border.all(color: Palette.inkHigh),
                     ),
                     child: Text(tag,
                         style: const TextStyle(color: _giftText, fontSize: 10, fontWeight: FontWeight.w700)),

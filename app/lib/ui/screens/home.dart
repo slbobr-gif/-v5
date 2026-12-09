@@ -213,9 +213,9 @@ class _DockTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget glyph = Art(icon, width: 26, height: 26, fit: BoxFit.contain);
+    Widget glyph = Art(icon, width: 32, height: 32, fit: BoxFit.contain);
     if (!active) {
-      glyph = Opacity(opacity: 0.55, child: ColorFiltered(colorFilter: _desaturate, child: glyph));
+      glyph = Opacity(opacity: 0.85, child: ColorFiltered(colorFilter: _desaturate, child: glyph));
     }
     return Semantics(
       button: true,
@@ -232,9 +232,11 @@ class _DockTab extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 5),
             decoration: BoxDecoration(
-              color: active ? Palette.accent.withAlpha(26) : Colors.transparent,
+              gradient: active ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Palette.inkHigh, Palette.inkRaised]) : null,
+              color: active ? null : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: active ? Palette.tabLine : Colors.transparent),
+              border: Border.all(color: active ? Palette.accent : Colors.transparent),
+              boxShadow: active ? [BoxShadow(color: Palette.accent.withAlpha(30), blurRadius: 8)] : null,
             ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -251,7 +253,7 @@ class _DockTab extends StatelessWidget {
                       softWrap: false,
                       style: TextStyle(
                         fontSize: 11,
-                        color: active ? Palette.accent : Palette.parchmentDim,
+                        color: active ? Palette.parchment : Palette.parchmentDim,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
                       ),
                     ),
@@ -510,9 +512,9 @@ class _PathTabState extends ConsumerState<PathTab> {
             ),
           ),
           const SizedBox(height: Gap.s),
-          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng))),
-          const SizedBox(height: Gap.s),
           Padding(padding: side, child: _TodayCard(eng: eng, shownSteps: shownSteps)),
+          const SizedBox(height: Gap.s),
+          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng))),
           const SizedBox(height: Gap.s),
           // 25.11: испытание недели
           if (ref.read(appProvider.notifier).challengeView() != null) ...[
@@ -916,9 +918,29 @@ class _TodayCard extends ConsumerWidget {
             const SizedBox(width: Gap.xs),
             Text('${eng.s.coins}', style: const TextStyle(fontWeight: FontWeight.w600)),
           ]),
-          if (next != null) ...[
+          if (tiers.isNotEmpty) ...[
             const SizedBox(height: 10),
-            AccentProgress(value: todaySteps / toI(next['steps'])),
+            AccentProgress(value: (todaySteps / toI(tiers.last['steps'])).clamp(0.0, 1.0).toDouble()),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 48,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: tiers.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final t = tiers[i];
+                  final reached = todaySteps >= toI(t['steps']);
+                  return SizedBox(width: 54, child: Column(children: [
+                    Icon(reached ? Icons.check_circle : Icons.radio_button_unchecked, size: 15, color: reached ? Palette.accent : Palette.parchmentDim),
+                    Text(_num.format(toI(t['steps'])), style: const TextStyle(fontSize: 10)),
+                    Text('+${toI(t['coins'])}', style: const TextStyle(fontSize: 10, color: Palette.coin)),
+                  ]));
+                },
+              ),
+            ),
+          ],
+          if (next != null) ...[
             const SizedBox(height: Gap.s),
             Text(
               l.nextGoal(_num.format(toI(next['steps'])), toI(next['coins'])),

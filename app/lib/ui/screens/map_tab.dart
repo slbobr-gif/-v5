@@ -261,8 +261,8 @@ class _MapTabState extends ConsumerState<MapTab> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Palette.ink, Color(0x000E1621)],
-                      stops: [0.25, 1.0],
+                      colors: [Color(0xB3071C20), Color(0x00071C20)],
+                      stops: [0.0, 1.0],
                     ),
                   ),
                 ),
@@ -419,7 +419,7 @@ class _MapTabState extends ConsumerState<MapTab> {
       if (!inCh(a.pos)) continue;
       final eid = '${a.event['id']}';
       final cr = content.eventCreature(a.event);
-      final passed = a.pos <= hero.pos + 1;
+      final passed = a.pos < hero.pos - 1;
       final seen = hero.seen.contains(eid);
       final side = _labelSide(line, a.pos);
       if (cr != null) {
@@ -436,7 +436,7 @@ class _MapTabState extends ConsumerState<MapTab> {
         ));
         info[id] = _Info(_K.spirit, a.pos, creature: known ? cr : null, past: known);
       } else {
-        if (!layers.contains('events') || passed || seen) continue;
+        if (!layers.contains('events') || (passed && !seen)) continue;
         final id = 'event:$eid';
         marks.add(MapMark(
           id: id,
@@ -444,9 +444,9 @@ class _MapTabState extends ConsumerState<MapTab> {
           shift: side * 26,
           leader: true,
           tappable: true,
-          child: _EventBadge(selected: _sel == id),
+          child: _EventBadge(selected: _sel == id, past: passed && seen),
         ));
-        info[id] = _Info(_K.event, a.pos);
+        info[id] = _Info(_K.event, a.pos, past: passed && seen);
       }
     }
 
@@ -494,7 +494,7 @@ class _MapTabState extends ConsumerState<MapTab> {
       for (final (np, d) in fc.past) {
         if (!inCh(np)) continue;
         final id = 'night:p$d';
-        marks.add(MapMark(id: id, at: line.at(np), tappable: true, child: _NightBadge(past: true, selected: _sel == id)));
+        marks.add(MapMark(id: id, at: line.at(np), shift: _labelSide(line, np) * 22, leader: true, tappable: true, child: _NightBadge(past: true, selected: _sel == id)));
         info[id] = _Info(_K.night, np, day: d, past: true);
       }
       for (var k = 0; k < fc.ahead.length; k++) {
@@ -503,7 +503,7 @@ class _MapTabState extends ConsumerState<MapTab> {
         if (!inCh(np)) continue;
         final d = fc.today + k;
         final id = 'night:f$d';
-        marks.add(MapMark(id: id, at: line.at(np), tappable: true, child: _NightBadge(past: false, selected: _sel == id)));
+        marks.add(MapMark(id: id, at: line.at(np), shift: _labelSide(line, np) * 22, leader: true, tappable: true, child: _NightBadge(past: false, selected: _sel == id)));
         info[id] = _Info(_K.night, np, day: d);
       }
     }
@@ -527,7 +527,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     final ahead = it.pos > hero.pos + 1;
     final km = ribbonKm(math.max(0.0, it.pos - hero.pos) / 1000);
     final inKm = ahead ? l.mapInKm(km) : null;
-    final arrive = ahead ? l.mapArriveDay(fc.dayAt(it.pos)) : null;
+    const String? arrive = null;
     switch (it.kind) {
       case _K.place:
       case _K.market:
@@ -593,8 +593,9 @@ class _MapTabState extends ConsumerState<MapTab> {
         );
       case _K.event:
         return _PopBody(
-          icon: const _EventBadge(selected: true, size: 30),
+          icon: _EventBadge(selected: true, size: 30, past: it.past),
           title: it.quest ? l.mapQuestHint : l.mapEventTitle,
+          sub: it.past ? l.mapStatusPassed : null,
           accent: inKm,
           meta: arrive,
           body: l.mapEventBody,
@@ -933,7 +934,7 @@ class _PlaceLabel extends StatelessWidget {
 }
 
 class _MarketBadge extends StatelessWidget {
-  const _MarketBadge({required this.lit, required this.selected, this.size = 20});
+  const _MarketBadge({required this.lit, required this.selected, this.size = 17});
 
   final bool lit;
   final bool selected;
@@ -983,7 +984,7 @@ class _QMark extends StatelessWidget {
 
 /// Медальон духа: встреченный — его портрет, впереди — огонёк и «?» (без имени и картинки).
 class _SpiritMedal extends StatelessWidget {
-  const _SpiritMedal({required this.creature, required this.selected, this.size = 26});
+  const _SpiritMedal({required this.creature, required this.selected, this.size = 20});
 
   final String? creature;
   final bool selected;
@@ -1019,6 +1020,7 @@ class _SpiritMedal extends StatelessWidget {
             child: face,
           ),
           if (!known) const Positioned(right: -1, top: -1, child: _QMark()),
+          if (known) const Positioned(right: -2, top: -2, child: Icon(Icons.check_circle, color: Palette.accent, size: 11)),
         ],
       ),
     );
@@ -1053,7 +1055,8 @@ class _NightBadge extends StatelessWidget {
 }
 
 class _EventBadge extends StatelessWidget {
-  const _EventBadge({required this.selected, this.size = 20});
+  const _EventBadge({required this.selected, this.size = 16, this.past = false});
+  final bool past;
 
   final bool selected;
   final double size;
@@ -1079,7 +1082,7 @@ class _EventBadge extends StatelessWidget {
             ),
           ),
           Text(
-            '?',
+            past ? '✓' : '?',
             textScaler: TextScaler.noScaling,
             style: TextStyle(
               fontSize: size * 0.48,

@@ -194,12 +194,12 @@ class _Shard {
 
 /// Тёмные стёкла фона (pal_far макета).
 const _farGlass = <Color>[
-  Color(0xFF122033),
-  Color(0xFF132235),
-  Color(0xFF111D2D),
-  Color(0xFF152438),
-  Color(0xFF101B2A),
-  Color(0xFF14223A),
+  Color(0xFF132D2B),
+  Color(0xFF17332E),
+  Color(0xFF102823),
+  Color(0xFF1A3831),
+  Color(0xFF0F2525),
+  Color(0xFF18322D),
 ];
 
 /// Неизменная геометрия главы: рамка, линия, отрезки зон и осколки витража (Вороной по сетке).
@@ -619,7 +619,7 @@ class ChapterMapView extends StatefulWidget {
 }
 
 class _ChapterMapViewState extends State<ChapterMapView> {
-  static const _markerSize = 34.0;
+  static const _markerSize = 23.8;
   final _ctrl = TransformationController();
   Size? _vp;
   int? _lastFit;

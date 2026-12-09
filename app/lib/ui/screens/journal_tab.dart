@@ -370,6 +370,14 @@ class _JournalTabState extends ConsumerState<JournalTab> {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotebookScreen(initial: 'thoughts'))),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: Text('${l.nbOpen} · ${l.nbThoughts}'),
+            ),
+          ),
           if (_tab == 'chains' && _chain == null && v.chainList.isNotEmpty)
             SizedBox(
               height: 48,
