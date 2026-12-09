@@ -204,7 +204,11 @@ class RouteRibbonCard extends StatelessWidget {
             child: ExcludeSemantics(
               child: SizedBox(
                 height: 108,
-                child: CustomPaint(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(fit: StackFit.expand, children: [
+                    ChapterArtwork(chapter: ch),
+                    CustomPaint(
                   size: Size.infinite,
                   painter: _RibbonPainter(
                     data: data,
@@ -214,6 +218,8 @@ class RouteRibbonCard extends StatelessWidget {
                     endName: toName,
                     endKmLabel: l.homeNextKm(ribbonKm(kmToEnd)),
                   ),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -332,8 +338,8 @@ class _RibbonPainter extends CustomPainter {
   final String endName;
   final String endKmLabel;
 
-  static const _top = 36.0;
-  static const _bot = 60.0;
+  static const _top = 44.0;
+  static const _bot = 52.0;
 
   @override
   void paint(Canvas canvas, Size size) {

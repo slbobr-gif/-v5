@@ -30,8 +30,12 @@ double mapNight(Engine eng, int ch) {
 }
 
 /// Слои карты по порядку чипов.
-const mapLayerIds = <String>['markets', 'spirits', 'nights', 'events'];
-const _defaultLayers = <String>['markets', 'spirits', 'nights'];
+const mapLayerIds = <String>['spirits', 'nights', 'events', 'markets'];
+const _defaultLayers = mapLayerIds;
+
+/// Галочка означает подтверждённое завершение, а не только координату или прогноз.
+bool mapEncounterCompleted({required double eventPos, required double heroPos, required bool recorded}) =>
+    recorded && eventPos <= heroPos;
 
 /// Существа, для которых есть медальон assets/art/creatures/<id>.svg.
 const _creatureArt = <String>{
@@ -131,7 +135,7 @@ class MapForecast {
 enum _K { place, market, spirit, night, event }
 
 class _Info {
-  const _Info(this.kind, this.pos, {this.place, this.creature, this.day = 0, this.past = false, this.quest = false});
+  const _Info(this.kind, this.pos, {this.place, this.creature, this.day = 0, this.past = false, this.quest = false, this.title});
   final _K kind;
   final double pos;
   final Json? place;
@@ -139,6 +143,7 @@ class _Info {
   final int day;
   final bool past;
   final bool quest;
+  final String? title;
 }
 
 /// Сторона подписи: нормаль к пути, смотрящая вправо (подписи справа, значки слоёв — слева).
@@ -349,7 +354,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               bottom: 10,
               child: _LayerChips(
                 on: layers,
-                labels: [l.mapLayerMarkets, l.mapLayerSpirits, l.mapLayerNights, l.mapLayerEvents],
+                labels: [l.mapLayerSpirits, l.mapLayerNights, l.mapLayerEvents, l.mapLayerMarkets],
                 onToggle: (id) => _toggleLayer(id, layers),
               ),
             ),
@@ -419,12 +424,13 @@ class _MapTabState extends ConsumerState<MapTab> {
       if (!inCh(a.pos)) continue;
       final eid = '${a.event['id']}';
       final cr = content.eventCreature(a.event);
-      final passed = a.pos < hero.pos - 1;
-      final seen = hero.seen.contains(eid);
+      final passed = a.pos < hero.pos;
+      final seen = hero.seen.contains(eid) || hero.journal.any((j) => j.kind == 'event' && j.data['event'] == eid && j.data['pos'] is num && (j.data['pos'] as num) <= hero.pos);
+      final completed = mapEncounterCompleted(eventPos: a.pos, heroPos: hero.pos, recorded: seen);
       final side = _labelSide(line, a.pos);
       if (cr != null) {
         if (!layers.contains('spirits') || (passed && !seen)) continue;
-        final known = passed && seen;
+        final known = completed;
         final id = 'spirit:$eid';
         marks.add(MapMark(
           id: id,
@@ -444,9 +450,35 @@ class _MapTabState extends ConsumerState<MapTab> {
           shift: side * 26,
           leader: true,
           tappable: true,
-          child: _EventBadge(selected: _sel == id, past: passed && seen),
+          child: _EventBadge(selected: _sel == id, past: completed),
         ));
-        info[id] = _Info(_K.event, a.pos, past: passed && seen);
+        info[id] = _Info(_K.event, a.pos, past: completed, title: completed ? '${a.event['title'] ?? ''}' : null);
+      }
+    }
+
+    // История реально завершённых случайных событий и шагов квестов.
+    // Якорные события уже отрисованы выше; не дублируем их.
+    final anchoredIds = {for (final a in w.anchored) '${a.event['id']}'};
+    for (var i = 0; i < hero.journal.length; i++) {
+      final j = hero.journal[i];
+      if (j.kind != 'event' || j.data['pos'] is! num) continue;
+      final jp = (j.data['pos'] as num).toDouble();
+      if (!inCh(jp) || !mapEncounterCompleted(eventPos: jp, heroPos: hero.pos, recorded: true)) continue;
+      final eid = '${j.data['event'] ?? ''}';
+      if (eid.isEmpty || anchoredIds.contains(eid)) continue;
+      final ev = w.eventsById[eid];
+      final cr = ev == null ? null : content.eventCreature(ev);
+      final side = _labelSide(line, jp);
+      final id = 'history:$i';
+      final title = j.data['title'] as String?;
+      if (cr != null && layers.contains('spirits')) {
+        marks.add(MapMark(id: id, at: line.at(jp), shift: -side * 30, leader: true,
+          tappable: true, child: _SpiritMedal(creature: cr, selected: _sel == id)));
+        info[id] = _Info(_K.spirit, jp, creature: cr, past: true, title: title);
+      } else if (cr == null && layers.contains('events')) {
+        marks.add(MapMark(id: id, at: line.at(jp), shift: side * 26, leader: true,
+          tappable: true, child: _EventBadge(selected: _sel == id, past: true)));
+        info[id] = _Info(_K.event, jp, past: true, title: title);
       }
     }
 
@@ -594,7 +626,7 @@ class _MapTabState extends ConsumerState<MapTab> {
       case _K.event:
         return _PopBody(
           icon: _EventBadge(selected: true, size: 30, past: it.past),
-          title: it.quest ? l.mapQuestHint : l.mapEventTitle,
+          title: (it.title?.isNotEmpty ?? false) ? it.title! : (it.quest ? l.mapQuestHint : l.mapEventTitle),
           sub: it.past ? l.mapStatusPassed : null,
           accent: inKm,
           meta: arrive,
@@ -674,10 +706,8 @@ class _ChapterSwitcher extends StatelessWidget {
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
-        color: const Color(0xF216222F),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(Gap.radius),
-        border: Border.all(color: Palette.inkHigh),
-        boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 16, offset: Offset(0, 6))],
       ),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.2,
@@ -817,10 +847,10 @@ class _RoundButton extends StatelessWidget {
 }
 
 const _layerIcons = <IconData>[
-  Icons.shopping_basket_outlined,
   Icons.local_fire_department_outlined,
   Icons.nightlight_outlined,
-  Icons.help_outline,
+  Icons.auto_awesome_outlined,
+  Icons.shopping_basket_outlined,
 ];
 
 class _LayerChips extends StatelessWidget {

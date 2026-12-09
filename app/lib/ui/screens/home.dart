@@ -213,10 +213,7 @@ class _DockTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget glyph = Art(icon, width: 32, height: 32, fit: BoxFit.contain);
-    if (!active) {
-      glyph = Opacity(opacity: 0.85, child: ColorFiltered(colorFilter: _desaturate, child: glyph));
-    }
+    final glyph = Opacity(opacity: active ? 1 : .9, child: Art(icon, width: 38, height: 38, fit: BoxFit.contain));
     return Semantics(
       button: true,
       selected: active,
@@ -230,7 +227,7 @@ class _DockTab extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 5),
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 5),
             decoration: BoxDecoration(
               gradient: active ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Palette.inkHigh, Palette.inkRaised]) : null,
               color: active ? null : Colors.transparent,
@@ -252,7 +249,7 @@ class _DockTab extends StatelessWidget {
                       overflow: TextOverflow.fade,
                       softWrap: false,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: active ? Palette.parchment : Palette.parchmentDim,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
                       ),
@@ -433,6 +430,8 @@ class _PathTabState extends ConsumerState<PathTab> {
     const side = EdgeInsets.symmetric(horizontal: 12);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: ch),
         title: ScreenTitle(kicker: l.homeHeroLine(day, ch), title: '${chapter['title']}'),
         actions: [
           IconButton(

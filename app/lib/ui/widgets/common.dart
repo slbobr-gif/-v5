@@ -138,6 +138,40 @@ class SectionCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- v5.3: единый стиль разделов
 
+/// Общий пейзаж главы. Для первой главы — фрагмент утверждённого макета без текста;
+/// остальные пока используют существующие сюжетные иллюстрации соответствующих мест.
+class ChapterArtwork extends StatelessWidget {
+  const ChapterArtwork({super.key, required this.chapter, this.shade = true});
+  final int chapter;
+  final bool shade;
+  @override
+  Widget build(BuildContext context) {
+    final path = switch (chapter) {
+      2 => 'assets/art/scenes/town.svg',
+      3 => 'assets/art/scenes/lake.svg',
+      4 => 'assets/art/scenes/forest.svg',
+      5 => 'assets/art/scenes/road.svg',
+      _ => 'assets/art/finale/teriberka.svg',
+    };
+    return Stack(fit: StackFit.expand, children: [
+      if (chapter == 1)
+        Image.asset('assets/art/scenes/chapter_1_header.webp', fit: BoxFit.cover, alignment: Alignment.centerRight,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink))
+      else
+        Art(path, fit: BoxFit.cover),
+      if (shade)
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.centerLeft, end: Alignment.centerRight,
+          colors: [Color(0xE6071C20), Color(0x78071C20), Color(0x45071C20)],
+        ))),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0x20071C20), Color(0x00071C20), Color(0xE6071C20)], stops: [0, .55, 1],
+      ))),
+    ]);
+  }
+}
+
 /// Заголовок экрана в духе главной: маленькая строка сверху («Глава 1») и крупное название («Выход»).
 class ScreenTitle extends StatelessWidget {
   const ScreenTitle({super.key, required this.title, this.kicker});
@@ -156,7 +190,7 @@ class ScreenTitle extends StatelessWidget {
           Text(k, style: const TextStyle(fontSize: 12, color: Palette.parchmentDim, height: 1.1)),
         Text(
           title,
-          style: const TextStyle(fontSize: 20, color: Palette.parchment, height: 1.2),
+          style: const TextStyle(fontSize: 25, fontFamily: 'serif', fontWeight: FontWeight.w600, color: Palette.parchment, height: 1.2),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

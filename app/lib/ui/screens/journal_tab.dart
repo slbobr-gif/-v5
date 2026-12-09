@@ -312,6 +312,8 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: content.world.chapterAt(hero.pos)),
         title: ScreenTitle(
           kicker: l.journalKicker(content.world.chapterAt(hero.pos), v.today),
           title: l.journalTitle,

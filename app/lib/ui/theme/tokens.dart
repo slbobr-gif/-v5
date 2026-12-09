@@ -295,7 +295,9 @@ ThemeData buildTheme() {
 }
 
 BoxDecoration cardDecoration({bool highlighted = false, Color? color, double radius = Gap.radius}) => BoxDecoration(
-      color: color ?? Palette.inkRaised,
+      color: color,
+      gradient: color == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Palette.inkRaised, Palette.ink]) : null,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: highlighted ? Palette.accent : Palette.inkHigh),
     );
