@@ -521,7 +521,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                                       ? l.thoughtLockedTitle(c.thoughtNumber(r.thoughtDay ?? r.day))
                                       : '«${c.content.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
                                   : (r.outcome.isNotEmpty ? r.outcome : (r.choice == null ? null : '«${r.choice}»')),
-                              meta: r.kind == JKind.thought ? '' : _meta(l, r),
+                              meta: r.kind == JKind.thought || r.km == null ? '' : '${_km.format(r.km!)} ${l.statKm}',
                               isNew: _isNew(r),
                               newLabel: l.journalNewDot,
                               selected: _sel == r.id,
@@ -965,7 +965,7 @@ class _DayHeader extends StatelessWidget {
       if (day.steps > 0) l.journalDaySteps(_num.format(day.steps)) + (manual ? ' ✎' : ''),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 0, 4),
+      padding: const EdgeInsets.fromLTRB(4, 9, 0, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -991,7 +991,8 @@ class _DayHeader extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(44, 36), visualDensity: VisualDensity.compact),
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 14),
                 label: Text(editLabel, style: const TextStyle(fontSize: 12)),
@@ -1007,6 +1008,23 @@ class _DayHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Presentation only: use the real log kind, never infer an event outcome.
+IconData journalEntryIcon(JKind kind, String? entryKind) {
+  if (entryKind == 'place') return Icons.place_outlined;
+  if (entryKind == 'night' || entryKind == 'camp') return Icons.nights_stay_outlined;
+  if (entryKind == 'cold') return Icons.local_fire_department_outlined;
+  return switch (kind) {
+    JKind.story => Icons.directions_walk,
+    JKind.random => Icons.auto_awesome_outlined,
+    JKind.spirit => Icons.forest_outlined,
+    JKind.quest => Icons.flag_outlined,
+    JKind.item => Icons.inventory_2_outlined,
+    JKind.death => Icons.warning_amber_rounded,
+    JKind.thought => Icons.menu_book_outlined,
+    JKind.camp => Icons.local_fire_department_outlined,
+  };
 }
 
 class _RowCard extends StatelessWidget {
@@ -1049,18 +1067,10 @@ class _RowCard extends StatelessWidget {
         ? FallbackArt(candidates: eventArtCandidates(event!), width: 34, height: 34, fit: BoxFit.contain)
         : itemId != null
           ? ItemIcon(itemId!, size: 33)
-          : row.entry?.kind == 'event'
+          : row.entry?.kind == 'event' && row.kind == JKind.story
             ? const ReferenceGlyph('event_book', size: 32)
-            : Icon(switch (row.kind) {
-                JKind.story => Icons.directions_walk,
-                JKind.random => Icons.auto_awesome_outlined,
-                JKind.spirit => Icons.forest_outlined,
-                JKind.quest => Icons.flag_outlined,
-                JKind.item => Icons.inventory_2_outlined,
-                JKind.death => Icons.warning_amber_rounded,
-                JKind.thought => Icons.menu_book_outlined,
-                JKind.camp => Icons.local_fire_department_outlined,
-              }, color: death ? Palette.coralLine : Palette.parchment, size: 22);
+            : Icon(journalEntryIcon(row.kind, row.entry?.kind),
+                color: death ? Palette.coralLine : Palette.parchment, size: 23);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Opacity(opacity: dim ? .35 : 1, child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -1083,7 +1093,7 @@ class _RowCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(6, 5, 6, 5), child: Row(children: [
                 Container(width: 35, height: 35, decoration: BoxDecoration(
                   color: Palette.ink.withAlpha(180), borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Palette.chipLine)), child: Center(child: glyph)),
+                  border: Border.all(color: journalKindColor(row.kind).withAlpha(135))), child: Center(child: glyph)),
                 const SizedBox(width: 6),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Row(children: [

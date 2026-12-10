@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:putnik/ui/screens/map_tab.dart';
+import 'package:putnik/ui/screens/journal_tab.dart';
+import 'package:putnik/app/journal_view.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/vessels.dart';
 import 'package:putnik/ui/widgets/spirit_card.dart';
@@ -15,6 +17,15 @@ import 'package:putnik/data/content_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('journal icons distinguish real entry types', () {
+    expect(journalEntryIcon(JKind.story, 'place'), Icons.place_outlined);
+    expect(journalEntryIcon(JKind.camp, 'night'), Icons.nights_stay_outlined);
+    expect(journalEntryIcon(JKind.random, 'event'), Icons.auto_awesome_outlined);
+    expect(journalEntryIcon(JKind.quest, 'event'), Icons.flag_outlined);
+    expect(journalEntryIcon(JKind.death, 'death'), Icons.warning_amber_rounded);
+    expect(JKind.values.map((kind) => journalEntryIcon(kind, null)).toSet().length,
+      JKind.values.length);
+  });
   testWidgets('reference daily reward rail preserves all real tiers at 390 and 320', (tester) async {
     final content = (await tester.runAsync(loadGameContent))!;
     final tiers = (content.world.balance['dailyGoals']['tiers'] as List).cast<Map>();
