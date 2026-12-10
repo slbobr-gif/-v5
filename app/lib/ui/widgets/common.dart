@@ -153,14 +153,14 @@ class ChapterArtwork extends StatelessWidget {
     return Stack(fit: StackFit.expand, children: [
       const ColoredBox(color: Palette.ink),
       Image.asset(chapterArtworkPath(chapter, route: route),
-        fit: route ? BoxFit.fitWidth : BoxFit.cover,
+        fit: BoxFit.cover,
         alignment: route ? Alignment.topCenter : Alignment.centerRight,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink)),
       if (shade && !route)
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.centerLeft, end: Alignment.centerRight,
-          colors: [Color(0xE6071C20), Color(0x78071C20), Color(0x20071C20)],
+          colors: [Color(0xB3071C20), Color(0x44071C20), Color(0x10071C20)],
         ))),
       DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,

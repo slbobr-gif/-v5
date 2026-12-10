@@ -559,11 +559,11 @@ class _ChapterPainter extends CustomPainter {
       canvas.drawPicture(frame.shards);
       final img = terrain;
       if (img == null) return;
-      final tile = geo.step * 2.3;
+      final tile = geo.step * 4.5;
       final shader = ui.ImageShader(img, TileMode.mirror, TileMode.mirror,
         Matrix4.diagonal3Values(tile / img.width, tile / img.height, 1).storage);
-      canvas.drawRect(view, Paint()..shader = shader..filterQuality = FilterQuality.medium..color = const Color(0xCCFFFFFF));
-      canvas.drawRect(view, solid(Palette.ink, .22));
+      canvas.drawRect(view, Paint()..shader = shader..filterQuality = FilterQuality.medium..color = const Color(0x80FFFFFF));
+      canvas.drawRect(view, solid(Palette.ink, .12));
     }
     canvas.drawRect(view, solid(Palette.ink));
     if (line.land.isNotEmpty) {

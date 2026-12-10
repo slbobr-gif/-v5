@@ -1035,7 +1035,19 @@ class _RowCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
                 child: Row(
                   children: [
-                    _Mark(color: journalKindColor(row.kind), size: 16),
+                    Container(width: 36, height: 36, decoration: BoxDecoration(
+                      color: Palette.ink, borderRadius: BorderRadius.circular(9), border: Border.all(color: Palette.chipLine)),
+                      child: Icon(switch (row.kind) {
+                        JKind.story => Icons.directions_walk,
+                        JKind.random => Icons.auto_awesome_outlined,
+                        JKind.spirit => Icons.forest_outlined,
+                        JKind.quest => Icons.flag_outlined,
+                        JKind.item => Icons.inventory_2_outlined,
+                        JKind.death => Icons.warning_amber_rounded,
+                        JKind.thought => Icons.menu_book_outlined,
+                        JKind.camp => Icons.local_fire_department_outlined,
+                      }, color: death ? Palette.coralLine : Palette.parchment, size: 20),
+                    ),
                     const SizedBox(width: Gap.s),
                     Expanded(
                       child: Column(

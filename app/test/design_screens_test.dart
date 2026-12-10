@@ -59,6 +59,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final content = (await tester.runAsync(() async {
       await _loadFont('EvidenceSans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+      await _loadFont('sans-serif', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+      final material = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      await material.load();
       await _loadFont('serif', '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf');
       await Directory('build/design-evidence').create(recursive: true);
       return loadGameContent();

@@ -314,7 +314,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
     final gifts = heldItemIds(hero).where((id) => _isGift(w, id)).toList();
     // Инструменты без ячейки (спички, жемчужина) — подписью у рюкзака.
     final tools = hero.inv.entries
-        .where((e) => e.value > 0 && !_isConsumable(w, e.key) && !_isGift(w, e.key) && !hero.gear.contains(e.key))
+        .where((e) => e.value > 0 && e.key != 'matches' && !_isConsumable(w, e.key) && !_isGift(w, e.key) && !hero.gear.contains(e.key))
         .map((e) => e.key)
         .toList()
       ..sort();
@@ -522,7 +522,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       portions: open,
       portionsMax: p > 1 ? p : 0,
       hot: hot && w.heatable(id),
-      selected: pick != null && !pick.gear && pick.index == idx,
+      selected: pick != null && !pick.gear && !pick.gift && pick.index == idx,
       onTap: () => setState(() => _pick = _Pick(id, index: idx)),
     );
   }
@@ -731,7 +731,7 @@ class _MatchesChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.local_fire_department, size: 16, color: n == 0 ? Palette.danger : Palette.ember),
           const SizedBox(width: 4),
-          Text('$n', style: TextStyle(color: col, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(color: col, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -759,8 +759,8 @@ class _CoinsChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.toll, size: 16, color: Palette.coin),
           const SizedBox(width: 5),
-          Text('$coins',
-              style: const TextStyle(color: Palette.parchment, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(label,
+              style: const TextStyle(color: Palette.parchment, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );

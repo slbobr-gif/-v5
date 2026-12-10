@@ -213,7 +213,7 @@ class _DockTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = Opacity(opacity: active ? 1 : .9, child: Art(icon, width: 38, height: 38, fit: BoxFit.contain));
+    final glyph = Opacity(opacity: active ? 1 : .9, child: Art(icon, width: 41, height: 41, fit: BoxFit.contain));
     return Semantics(
       button: true,
       selected: active,
@@ -227,12 +227,14 @@ class _DockTab extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 5),
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
             decoration: BoxDecoration(
-              gradient: active ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Palette.inkHigh, Palette.inkRaised]) : null,
-              color: active ? null : Colors.transparent,
+              gradient: active ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Palette.accentDeep, Palette.inkRaised]) : null,
+              color: active ? null : Palette.ink,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: active ? Palette.accent : Colors.transparent),
+              border: Border.all(color: active ? Palette.accent : Palette.inkHigh),
               boxShadow: active ? [BoxShadow(color: Palette.accent.withAlpha(30), blurRadius: 8)] : null,
             ),
             child: Stack(
@@ -522,6 +524,9 @@ class _PathTabState extends ConsumerState<PathTab> {
             const SizedBox(height: Gap.s),
           ],
           Padding(padding: side, child: _ThoughtCard()),
+          if (AppController.testBuild && stop == null && !hero.finished)
+            Padding(padding: side, child: OutlinedButton.icon(
+              onPressed: () => c.debugSkipToNext(), icon: const Icon(Icons.fast_forward), label: Text(l.debugSkipNext))),
         ],
       ),
     );
@@ -597,11 +602,13 @@ class _VesselsCard extends StatelessWidget {
       l.vesselA11y(l.statWarmth, warm.round(), maxStat),
     ].join('. ');
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
       decoration: cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(l.homeVitalsTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 16, color: Palette.parchment)),
+          const SizedBox(height: 4),
           VesselsPanel(
             satiety: VesselInfo(
               value: sat,
@@ -932,9 +939,20 @@ class _TodayCard extends ConsumerWidget {
             const SizedBox(width: Gap.xs),
             Tooltip(message: l.heroCoinsA11y(eng.s.coins), child: Text('${eng.s.coins}', style: const TextStyle(fontWeight: FontWeight.w600))),
           ]),
-          Padding(padding: const EdgeInsets.only(top: 5), child: Text(l.homeStepCoins(earned), style: const TextStyle(color: Palette.coin, fontSize: 13, fontWeight: FontWeight.w600))),
+          Wrap(spacing: 10, runSpacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(l.homeStepCoins(earned), style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
+            if (c.manualSteps().containsKey(today))
+              Text(l.manualEditedMark, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11))
+            else if (c.canEditSteps(today))
+              TextButton.icon(
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2), minimumSize: const Size(44, 44)),
+                onPressed: () => openManualSteps(context, ref, today),
+                icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 14),
+                label: Text(l.stepsMismatch, style: const TextStyle(fontSize: 11)),
+              ),
+          ]),
           if (tiers.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 2),
             AccentProgress(value: (todaySteps / toI(tiers.last['steps'])).clamp(0.0, 1.0).toDouble()),
             const SizedBox(height: 4),
             SizedBox(
@@ -965,15 +983,6 @@ class _TodayCard extends ConsumerWidget {
             const SizedBox(height: Gap.s),
             Text(l.allGoalsDone, style: const TextStyle(color: Palette.accent, fontSize: 13)),
           ],
-          // Тестовая сборка (V5-61): быстро дойти до следующей остановки, чтобы прокликать события и духов.
-          if (AppController.testBuild && eng.s.stop == null && !eng.s.finished) ...[
-            const SizedBox(height: Gap.s),
-            OutlinedButton.icon(
-              onPressed: () => c.debugSkipToNext(),
-              icon: const Icon(Icons.fast_forward),
-              label: Text(l.debugSkipNext),
-            ),
-          ],
           if (canClaim) ...[
             const SizedBox(height: Gap.s),
             FilledButton.icon(
@@ -994,20 +1003,7 @@ class _TodayCard extends ConsumerWidget {
               style: const TextStyle(color: Palette.parchmentDim, fontSize: 11),
             ),
           ],
-          // Ручной ввод шагов (V5-54): часы насчитали больше — поправить сегодняшний день.
-          if (c.manualSteps().containsKey(today)) ...[
-            const SizedBox(height: Gap.xs),
-            Text(l.manualEditedMark, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)),
-          ] else if (c.canEditSteps(today))
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                onPressed: () => openManualSteps(context, ref, today),
-                icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 16),
-                label: Text(l.stepsMismatch, style: const TextStyle(fontSize: 13)),
-              ),
-            ),
+
         ],
       ),
     );

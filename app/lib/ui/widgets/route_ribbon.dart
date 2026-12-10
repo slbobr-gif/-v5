@@ -147,7 +147,7 @@ class RouteRibbonCard extends StatelessWidget {
 
     return Container(
       decoration: cardDecoration(),
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -158,13 +158,6 @@ class RouteRibbonCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l.homeRouteEyebrow(ch, fromName, toName),
-                      style: const TextStyle(fontSize: 12, color: Palette.parchmentDim),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
                     Text.rich(
                       TextSpan(children: [
                         TextSpan(
@@ -203,7 +196,7 @@ class RouteRibbonCard extends StatelessWidget {
             ),
             child: ExcludeSemantics(
               child: SizedBox(
-                height: 108,
+                height: 80,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(fit: StackFit.expand, children: [
@@ -225,25 +218,6 @@ class RouteRibbonCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final z in const ['city', 'suburb', 'wild']) _LegendDot(label: zoneName(l, z), color: Palette.zone(z)),
-            ],
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2, right: 2),
-              child: Text(
-                l.homeRouteBright,
-                style: const TextStyle(fontSize: 11, color: Palette.parchmentDim, fontStyle: FontStyle.italic),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
           Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format(totalKm.round()))}',
             textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 12)),
           const SizedBox(height: 5),
@@ -354,7 +328,7 @@ class _RibbonPainter extends CustomPainter {
     final left = 5.0;
     final right = math.max(left, wd - 5);
     double safeX(double x) => x.clamp(left, right).toDouble();
-    const y = 48.0;
+    const y = 43.0;
     final h = safeX(hx);
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(4, Palette.ink, .9));
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(1.7, Palette.parchmentDim, .8));
@@ -381,9 +355,9 @@ class _RibbonPainter extends CustomPainter {
     bool free(Rect r) => !taken.any((t) => t.inflate(3).overlaps(r));
     void label(String text, double x, TextStyle st, TextAlign al) {
       if (text.isEmpty) return;
-      final r = paintLabel(canvas, text, x, 78, st, align: al, dryRun: true, minX: 0, maxX: wd);
+      final r = paintLabel(canvas, text, x, 67, st, align: al, dryRun: true, minX: 0, maxX: wd);
       if (!free(r)) return;
-      paintLabel(canvas, text, x, 78, st, align: al, minX: 0, maxX: wd);
+      paintLabel(canvas, text, x, 67, st, align: al, minX: 0, maxX: wd);
       taken.add(r);
     }
 
@@ -412,27 +386,7 @@ class _RibbonPainter extends CustomPainter {
       }
     }
 
-    // шкала километров: от героя до конца главы
-    if (wd - hx > 4) {
-      canvas.drawLine(Offset(hx, 88), Offset(wd, 88), stroke(1.4, Palette.parchmentDim, 0.7));
-      canvas.drawLine(Offset(hx, 85), Offset(hx, 91), stroke(1.6, Palette.parchmentDim));
-      final endR = paintLabel(canvas, endKmLabel, wd, 102,
-          const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Palette.accent),
-          align: TextAlign.right);
-      canvas.drawLine(Offset(wd, 85), Offset(wd, 91), stroke(1.6, Palette.accent));
-      final kmTaken = <Rect>[endR];
-      for (final p in places) {
-        if (p.pos <= hero + 1 || (p.pos - data.end).abs() < 1) continue;
-        final x = xOf(p.pos);
-        canvas.drawLine(Offset(x, 85), Offset(x, 91), stroke(1.6, Palette.parchmentDim));
-        final txt = '${((p.pos - hero) / 1000).round()}';
-        const st = TextStyle(fontSize: 11.5, color: Palette.parchmentDim);
-        final r = paintLabel(canvas, txt, x, 102, st, dryRun: true, minX: 0, maxX: wd);
-        if (kmTaken.any((t) => t.inflate(3).overlaps(r))) continue;
-        paintLabel(canvas, txt, x, 102, st, minX: 0, maxX: wd);
-        kmTaken.add(r);
-      }
-    }
+
   }
 
   void _pane(Canvas canvas, double a, double b, Rect band, {required bool lit, required String zone}) {
