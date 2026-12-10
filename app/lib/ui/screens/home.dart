@@ -16,6 +16,7 @@ import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../widgets/coach_tour.dart';
 import '../widgets/common.dart';
+import '../widgets/stop_banner.dart';
 import '../widgets/route_ribbon.dart';
 import '../widgets/vessels.dart';
 import 'finished_home.dart';
@@ -144,7 +145,7 @@ class _DockBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+        padding: const EdgeInsets.fromLTRB(8, 3, 8, 6),
         child: TourAnchor(
           id: 'navbar',
           child: DecoratedBox(
@@ -251,7 +252,7 @@ class _DockTab extends StatelessWidget {
                       overflow: TextOverflow.fade,
                       softWrap: false,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontFamily: 'serif', fontSize: 13,
                         color: active ? Palette.parchment : Palette.parchmentDim,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
                       ),
@@ -433,7 +434,7 @@ class _PathTabState extends ConsumerState<PathTab> {
     const side = EdgeInsets.symmetric(horizontal: 12);
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 88,
+        toolbarHeight: 72,
         flexibleSpace: ChapterArtwork(chapter: ch),
         title: ScreenTitle(kicker: l.homeHeroLine(day, ch), title: '${chapter['title']}'),
         actions: [
@@ -465,7 +466,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           if (stop != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, Gap.s),
-              child: _StopBanner(onOpen: _openStop),
+              child: JourneyStopBanner(onOpen: _openStop),
             ),
           if (hero.finished && stop == null)
             const Padding(
@@ -555,7 +556,7 @@ class _PaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: cardDecoration(radius: Gap.radiusS),
       child: Row(
         children: [
@@ -769,61 +770,6 @@ class _NoteCard extends StatelessWidget {
   }
 }
 
-class _StopBanner extends ConsumerWidget {
-  const _StopBanner({required this.onOpen});
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final m = ref.watch(appProvider);
-    final hero = m.hero!;
-    final content = m.content!;
-    final st = hero.stop!;
-    final (icon, title, sub) = switch (st['type']) {
-      'event' => (
-          Icons.auto_stories_outlined,
-          l.stopEvent,
-          '${Engine(content.world, hero).currentEvent()?['title'] ?? ''}',
-        ),
-      'place' => (Icons.cottage_outlined, l.stopPlace, content.placeName('${st['place']}')),
-      'chapter_end' => (Icons.flag_outlined, l.stopChapter, content.placeName('${st['place']}')),
-      'death' => (Icons.nightlight_outlined, l.stopDeath, content.placeName('${st['place']}')),
-      'finish' => (Icons.waves, l.stopFinish, content.placeName('teriberka')),
-      'night' => (Icons.bedtime_outlined, l.stopNight, l.nightTitle),
-      'cold' => (Icons.local_fire_department_outlined, l.stopCold, l.coldTitle),
-      _ => (Icons.place_outlined, l.stopEvent, ''),
-    };
-    return SectionCard(
-      highlighted: true,
-      onTap: onOpen,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: Gap.s + 2),
-      child: Row(
-        children: [
-          Icon(icon, color: Palette.accent, size: 28),
-          const SizedBox(width: Gap.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: Palette.accent, fontSize: 12, letterSpacing: 1)),
-                const SizedBox(height: 2),
-                Text(sub, style: Theme.of(context).textTheme.titleMedium),
-                if (hero.buffer > 500)
-                  Text(
-                    l.bufferWaiting((hero.buffer / 1000).toStringAsFixed(1)),
-                    style: const TextStyle(color: Palette.parchmentDim, fontSize: 12),
-                  ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right, color: Palette.accent),
-        ],
-      ),
-    );
-  }
-}
-
 /// Испытание недели (25.11): название, примета главы, цель, прогресс, срок и награда.
 class _ChallengeCard extends ConsumerWidget {
   const _ChallengeCard();
@@ -857,7 +803,7 @@ class _ChallengeCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.flag_outlined, color: Palette.coin, size: 20),
+          const ReferenceGlyph('challenge_target', size: 32),
           const SizedBox(width: Gap.s),
           Expanded(
             child: Text(l.challengeKicker.toUpperCase(),
@@ -867,7 +813,7 @@ class _ChallengeCard extends ConsumerWidget {
               style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
         ]),
         const SizedBox(height: 6),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700)),
         if (flavor.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(flavor, style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.accent, fontSize: 13)),
@@ -934,31 +880,30 @@ class _TodayCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.directions_walk, color: Palette.accent, size: 20),
-            const SizedBox(width: Gap.s),
-            Expanded(
-              child: Text(
-                l.todaySteps(_num.format(shownSteps)),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const Icon(Icons.toll, color: Palette.coin, size: 18),
-            const SizedBox(width: Gap.xs),
-            Tooltip(message: l.heroCoinsA11y(eng.s.coins), child: Text('${eng.s.coins}', style: const TextStyle(fontWeight: FontWeight.w600))),
-          ]),
-          Wrap(spacing: 10, runSpacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(l.homeStepCoins(earned), style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
+            Expanded(child: Text(l.homeTodayTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.w700))),
             if (c.manualSteps().containsKey(today))
-              Text(l.manualEditedMark, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11))
+              Flexible(child: Text(l.manualEditedMark, maxLines: 2, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)))
             else if (c.canEditSteps(today))
-              TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2), minimumSize: const Size(44, 44)),
+              Flexible(child: TextButton.icon(
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => openManualSteps(context, ref, today),
                 icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 14),
-                label: Text(l.stepsMismatch, style: const TextStyle(fontSize: 11)),
-              ),
+                label: Text(l.stepsMismatch, maxLines: 2, style: const TextStyle(fontSize: 10.5)),
+              )),
+          ]),
+          Row(children: [
+            const Icon(Icons.directions_walk, size: 25, color: Palette.parchmentDim),
+            const SizedBox(width: 6),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.homeStepsToday, style: const TextStyle(fontSize: 11, color: Palette.parchmentDim)),
+              Text(_num.format(shownSteps), style: const TextStyle(fontFamily: 'serif', fontSize: 23, height: 1.1, fontWeight: FontWeight.w700)),
+            ])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(l.homeStepCoins(earned), textAlign: TextAlign.end,
+                style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(l.heroCoinsA11y(eng.s.coins), textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
+            ])),
           ]),
           if (tiers.isNotEmpty) ...[
             const SizedBox(height: 2),
@@ -1026,11 +971,11 @@ class _ThoughtCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(Icons.wb_twilight, color: seen ? Palette.parchmentDim : Palette.accent),
+            const ReferenceGlyph('thought_feather', size: 32),
             const SizedBox(width: Gap.s),
             // Flexible: при крупном шрифте заголовок переносится, а не переполняет строку.
             Flexible(
-              child: Text(l.thoughtCardTitle, style: TextStyle(color: seen ? Palette.parchmentDim : Palette.accent)),
+              child: Text(l.thoughtCardTitle, style: TextStyle(fontFamily: 'serif', fontSize: 17, fontWeight: FontWeight.w700, color: seen ? Palette.parchmentDim : Palette.parchment)),
             ),
           ]),
           const SizedBox(height: Gap.s),
@@ -1041,7 +986,7 @@ class _ThoughtCard extends ConsumerWidget {
               Expanded(child: Text(l.thoughtLockedTitle(c.thoughtNumber(day)), style: const TextStyle(height: 1.4))),
             ]),
           ] else ...[
-            Text('«${t.quote}»', style: const TextStyle(fontStyle: FontStyle.italic, height: 1.4)),
+            Text('«${t.quote}»', style: const TextStyle(fontFamily: 'serif', fontStyle: FontStyle.italic, height: 1.35)),
             const SizedBox(height: Gap.xs),
             Text('— ${t.author}', style: const TextStyle(color: Palette.parchmentDim, fontSize: 13)),
           ],

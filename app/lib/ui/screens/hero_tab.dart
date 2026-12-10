@@ -330,7 +330,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 88,
+        toolbarHeight: 72,
         flexibleSpace: ChapterArtwork(chapter: w.chapterAt(hero.pos)),
         title: ScreenTitle(kicker: l.heroKicker(w.chapterAt(hero.pos), c.journeyDay()), title: l.heroTitle),
 
@@ -431,6 +431,52 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               const SizedBox(height: Gap.s),
             ],
 
+            // ---------------- рюкзак
+            _Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ParchmentPanel(padding: const EdgeInsets.all(6), child: Row(children: [
+                    const ReferenceGlyph('backpack_banner', size: 54),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(pack == null ? l.backpack : content.itemName(pack),
+                      style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: ParchmentPanel.ink))),
+                    const SizedBox(width: 5),
+                    Column(children: [
+                      Text(l.heroPackCapacity, style: const TextStyle(fontSize: 10, color: ParchmentPanel.muted)),
+                      Text(usedCount, style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: ParchmentPanel.ink)),
+                    ]),
+                  ])),
+                  if (tools.isNotEmpty) Text(l.heroPackWithTools(usedCount, tools.map(content.itemName).join(', ')),
+                    style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
+                  const SizedBox(height: 6),
+                  _ClampText(
+                    child: Column(children: [
+                      for (var r = 0; r < packRows; r++) ...[
+                        if (r > 0) const SizedBox(height: 6),
+                        Row(children: [
+                          for (var j = 0; j < 4; j++) ...[
+                            if (j > 0) const SizedBox(width: 6),
+                            Expanded(child: _packCell(l, eng, w, content.itemName, units, r * 4 + j, packSlots, hot, pick)),
+                          ],
+                        ]),
+                      ],
+                    ]),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Gap.s),
+
+            // ---------------- строка действий выбранной вещи рюкзака — под рюкзаком
+            if (units.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: Gap.s),
+                child: Text(l.backpackEmpty, style: const TextStyle(color: Palette.parchmentDim, fontSize: 13)),
+              )
+            else if (pick != null && !pick.gear && !pick.gift)
+              _packPanel(l, eng, w, content.itemName(pick.id), pick.id, heat, hot, stove),
+            const SizedBox(height: Gap.s),
             // ---------------- дары духов: сворачиваемый список под снаряжением (V5-59)
             if (gifts.isNotEmpty) ...[
               _GiftsHeader(
@@ -463,43 +509,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
                 ],
             ],
 
-            // ---------------- рюкзак
-            _Card(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _CardHead(
-                    title: pack == null ? l.backpack : content.itemName(pack),
-                    count: tools.isEmpty
-                        ? usedCount
-                        : l.heroPackWithTools(usedCount, tools.map(content.itemName).join(', ')),
-                  ),
-                  _ClampText(
-                    child: Column(children: [
-                      for (var r = 0; r < packRows; r++) ...[
-                        if (r > 0) const SizedBox(height: 6),
-                        Row(children: [
-                          for (var j = 0; j < 4; j++) ...[
-                            if (j > 0) const SizedBox(width: 6),
-                            Expanded(child: _packCell(l, eng, w, content.itemName, units, r * 4 + j, packSlots, hot, pick)),
-                          ],
-                        ]),
-                      ],
-                    ]),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Gap.s),
 
-            // ---------------- строка действий выбранной вещи рюкзака — под рюкзаком
-            if (units.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: Gap.s),
-                child: Text(l.backpackEmpty, style: const TextStyle(color: Palette.parchmentDim, fontSize: 13)),
-              )
-            else if (pick != null && !pick.gear && !pick.gift)
-              _packPanel(l, eng, w, content.itemName(pick.id), pick.id, heat, hot, stove),
           ],
         ),
       ),
@@ -898,7 +908,7 @@ class _CardHead extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
       child: Row(children: [
-        Text(title, style: const TextStyle(color: Palette.parchment, fontSize: 14, fontWeight: FontWeight.w700)),
+        Flexible(child: Text(title, style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700))),
         const SizedBox(width: Gap.s),
         Expanded(
           child: Text(count,
@@ -1009,9 +1019,10 @@ class _GearCell extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
           child: Column(children: [
-            Expanded(child: Center(child: ItemIcon(id, size: 44, type: 'gear', dim: max > 0 && left <= 0))),
+            Expanded(child: Center(child: ItemIcon(id, size: 49, type: 'gear', dim: max > 0 && left <= 0))),
             Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.parchment, fontSize: 10.5, height: 1.15)),
+                style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1)),
+            if (count.isNotEmpty) Text(count, maxLines: 1, style: const TextStyle(fontSize: 9.5, color: Palette.parchmentDim)),
           ]),
         ),
       ),
@@ -1061,9 +1072,9 @@ class _PackCell extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
               child: Column(children: [
-                Expanded(child: Center(child: ItemIcon(id, size: 42, type: type))),
+                Expanded(child: Center(child: ItemIcon(id, size: 49, type: type))),
                 Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.parchment, fontSize: 10.5, height: 1.12)),
+                    style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.12)),
                 if (multi) Text(count, maxLines: 1, style: const TextStyle(color: Palette.parchmentDim, fontSize: 9.5)),
               ]),
             ),

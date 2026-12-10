@@ -256,6 +256,42 @@ void main() {
       await tester.pump();
     }
     expect(names.length, 38);
+    final activeHero = HeroState.create(w, 21, now.millisecondsSinceEpoch, today);
+    activeHero.pos = spirit.pos;
+    activeHero.maxPos = spirit.pos;
+    activeHero.stop = {'type': 'event', 'event': spirit.event['id']};
+    final activeModel = AppModel(loading: false, content: content, hero: activeHero,
+      profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false),
+      stepsStatus: const StepsStatus(sensorAvailable: true, activityPermission: true));
+    final activeKey = GlobalKey();
+    await tester.pumpWidget(ProviderScope(key: const ValueKey('active-event'), overrides: [
+      appProvider.overrideWith(() => _FixtureController(activeModel, today, 1)),
+      uiFlagsProvider.overrideWith(_FixtureFlags.new),
+    ], child: MaterialApp(theme: displayTheme, locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales,
+      home: RepaintBoundary(key: activeKey, child: const HomeShell()))));
+    await settle();
+    for (final tab in [0, 3]) {
+      if (tab == 3) {
+        await tester.tapAt(Offset(size.width * 3.5 / 4, size.height - 44));
+        await settle();
+      }
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack).first).index, tab);
+      expect(tester.takeException(), isNull, reason: 'active event tab $tab');
+      final name = 'active-event-${labels[tab]}.png';
+      final boundary = activeKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally { image.dispose(); }
+      });
+      names.add(name);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(names.length, 40);
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'

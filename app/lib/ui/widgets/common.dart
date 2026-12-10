@@ -136,6 +136,43 @@ class SectionCard extends StatelessWidget {
   }
 }
 
+/// Светлая карточка только для выделенного акцента макетов (событие, рюкзак).
+class ParchmentPanel extends StatelessWidget {
+  const ParchmentPanel({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(9)});
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsets padding;
+  static const ink = Color(0xFF2C2419);
+  static const muted = Color(0xFF53422E);
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFFE4CCAA),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13),
+      side: const BorderSide(color: Color(0xFFBBA585))),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(onTap: onTap, child: Ink(
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFFF0DBBA), Color(0xFFD8B98F)])),
+      child: Padding(padding: padding, child: DefaultTextStyle.merge(
+        style: const TextStyle(color: ink, fontFamily: 'serif'), child: child)),
+    )),
+  );
+}
+
+/// Маленькие иллюстрации интерфейса — извлечённые из референса, без надписей.
+class ReferenceGlyph extends StatelessWidget {
+  const ReferenceGlyph(this.name, {super.key, this.size = 38});
+  final String name;
+  final double size;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: Image.asset('assets/art/ui/$name.webp', width: size, height: size,
+      fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
+  );
+}
+
 // ---------------------------------------------------------------- v5.3: единый стиль разделов
 
 /// Шесть реальных глав — две иллюстрации для каждой, без текста и игровых данных.

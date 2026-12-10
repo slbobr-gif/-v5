@@ -39,6 +39,15 @@ void main() {
     expect(selected, 6);
     expect(tester.takeException(), isNull);
   });
+  test('seven reference resources are bundled', () async {
+    for (final path in [
+      'assets/art/scenes/map_mixed_forest.webp', 'assets/art/scenes/place_tver.webp',
+      'assets/art/ui/backpack_banner.webp', 'assets/art/items/trekking_poles.webp',
+      'assets/art/ui/event_book.webp', 'assets/art/ui/thought_feather.webp', 'assets/art/ui/challenge_target.webp',
+    ]) {
+      expect((await rootBundle.load(path)).lengthInBytes, greaterThan(100));
+    }
+  });
   test('scene references match real places and supported regions', () async {
     final forest = sceneReferencePath(1, 'forest');
     final city = sceneReferencePath(2, 'town', placeId: 'novgorod');

@@ -13,6 +13,8 @@ import '../../engine/world.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/stop_banner.dart';
+import 'stop_screens.dart';
 import '../widgets/glass_paint.dart';
 import 'journeys_screen.dart';
 import 'notebook_screen.dart';
@@ -312,7 +314,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 88,
+        toolbarHeight: 72,
         flexibleSpace: ChapterArtwork(chapter: content.world.chapterAt(hero.pos)),
         title: ScreenTitle(
           kicker: l.journalKicker(content.world.chapterAt(hero.pos), v.today),
@@ -341,6 +343,9 @@ class _JournalTabState extends ConsumerState<JournalTab> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (hero.stop != null)
+            Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 5), child: JourneyStopBanner(
+              onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StopScreen())))),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: Row(

@@ -86,6 +86,9 @@
   "bonusNoticed": "Сергей слишком долго благополучен — его стали замечать. Будь осторожнее.",
   "todaySteps": "Сегодня {steps} шагов",
   "homeVitalsTitle": "Состояние",
+  "homeTodayTitle": "Сегодня",
+  "homeStepsToday": "Шаги сегодня",
+  "heroPackCapacity": "Вместимость",
   "homeStepCoins": "За шаги сегодня: +{coins} мон.",
   "@homeStepCoins": {"placeholders": {"coins": {"type": "int"}}},
   "@todaySteps": {
