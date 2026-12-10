@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:putnik/ui/screens/map_tab.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/vessels.dart';
+import 'package:putnik/ui/widgets/chapter_map.dart';
 
 void main() {
   test('future encounters cannot be completed, even with an inconsistent record', () {
@@ -11,6 +12,30 @@ void main() {
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 100, recorded: false), isFalse);
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 100, recorded: true), isTrue);
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 200, recorded: true), isTrue);
+  });
+  test('nearby event markers separate, reserve hero and preserve route anchor', () {
+    const at = Offset(100, 100);
+    final marks = <MapMark>[
+      const MapMark(id: 'place', at: at, tappable: true, child: SizedBox.shrink()),
+      const MapMark(id: '_hero', at: at, shift: Offset(0, 24), child: SizedBox.shrink()),
+      for (var i = 0; i < 3; i++)
+        MapMark(id: 'e$i', at: at, shift: const Offset(0, 26), tappable: true, leader: true, child: const SizedBox.shrink()),
+    ];
+    for (final zoom in [1.0, 3.0]) {
+      final m = Matrix4.diagonal3Values(zoom, zoom, 1);
+      final centers = mapMarkCenters(marks, m, Offset.zero);
+      expect(centers['place'], Offset(100 * zoom, 100 * zoom));
+      expect(centers['_hero'], centers['place']! + const Offset(0, 24));
+      for (var i = 0; i < 3; i++) {
+        final pt = centers['e$i']!;
+        expect((pt - centers['_hero']!).distance, greaterThanOrEqualTo(24));
+        expect((pt - centers['place']!).distance, inInclusiveRange(24, 72));
+        for (var j = 0; j < i; j++) {
+          expect((pt - centers['e$j']!).distance, greaterThanOrEqualTo(24));
+        }
+      }
+      expect(mapMarkCenters(marks, m, Offset.zero), centers);
+    }
   });
   test('four map layers, without duplicate identifiers', () {
     expect(mapLayerIds, ['spirits', 'nights', 'events', 'markets']);

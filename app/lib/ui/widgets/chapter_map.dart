@@ -378,6 +378,62 @@ class MapMark {
   final bool leader;
 }
 
+/// Одна раскладка для значков, выносок, hit-test и всплывающей карточки.
+/// Метки не меняют координату события: только визуальное смещение от маршрута.
+/// Герой и места имеют приоритет; подписи не участвуют в раскладке круглых значков.
+Map<String, Offset> mapMarkCenters(List<MapMark> marks, Matrix4 matrix, Offset origin) {
+  final centers = <String, Offset>{};
+  final occupied = <Offset>[];
+  Offset anchor(MapMark m) => MatrixUtils.transformPoint(matrix, m.at - origin);
+  for (final m in marks) {
+    if (m.shift == Offset.zero || m.id == '_hero' || !m.tappable) {
+      final pt = anchor(m) + m.shift;
+      centers[m.id] = pt;
+      if (m.tappable || m.id == '_hero') occupied.add(pt);
+    }
+  }
+  for (final m in marks) {
+    if (centers.containsKey(m.id)) continue;
+    final at = anchor(m);
+    final normal = m.shift / m.shift.distance;
+    final tangent = Offset(-normal.dy, normal.dx);
+    final preferred = at + m.shift;
+    final candidates = <Offset>[
+      preferred,
+      for (final outward in [0.0, 18.0, 36.0]) ...[
+        if (outward > 0) preferred + normal * outward,
+        for (final along in [24.0, -24.0, 48.0, -48.0])
+          preferred + normal * outward + tangent * along,
+      ],
+    ];
+    // Сохраняем исходную сторону и ограничиваем выноску: не переносим событие далеко от пути.
+    double clearance(Offset pt) {
+      var d = (pt - at).distance;
+      for (final other in occupied) {
+        d = math.min(d, (pt - other).distance);
+      }
+      return d;
+    }
+    var best = preferred;
+    var bestClearance = -1.0;
+    for (final candidate in candidates) {
+      if ((candidate - at).distance > 72) continue;
+      final d = clearance(candidate);
+      if (d >= 24) {
+        best = candidate;
+        break;
+      }
+      if (d > bestClearance) {
+        best = candidate;
+        bestClearance = d;
+      }
+    }
+    centers[m.id] = best;
+    occupied.add(best);
+  }
+  return centers;
+}
+
 class _MarksFlow extends FlowDelegate {
   _MarksFlow(this.ctrl, this.marks, this.origin) : super(repaint: ctrl);
 
@@ -393,9 +449,10 @@ class _MarksFlow extends FlowDelegate {
     final m = ctrl.value;
     final n = math.min(marks.length, context.childCount);
     final vp = context.size;
+    final centers = mapMarkCenters(marks, m, origin);
     for (var i = 0; i < n; i++) {
       final mk = marks[i];
-      final p = MatrixUtils.transformPoint(m, mk.at - origin) + mk.shift;
+      final p = centers[mk.id]!;
       final sz = context.getChildSize(i) ?? Size.zero;
       final x = p.dx - (mk.align.x + 1) / 2 * sz.width;
       final y = p.dy - (mk.align.y + 1) / 2 * sz.height;
@@ -444,7 +501,7 @@ class _ChapterPainter extends CustomPainter {
     required this.geo,
     required this.frame,
     required this.jewels,
-    required this.leaders,
+    required this.marks,
     required this.origin,
     required this.ctrl,
     required this.night,
@@ -455,7 +512,7 @@ class _ChapterPainter extends CustomPainter {
   final ChapterGeo geo;
   final _Frame frame;
   final List<_Jewel> jewels;
-  final List<MapMark> leaders;
+  final List<MapMark> marks;
   final Offset origin;
   final TransformationController ctrl;
   final double night;
@@ -519,10 +576,14 @@ class _ChapterPainter extends CustomPainter {
 
     // выноски значков
     final leaderPaint = stroke(1 * px, Palette.parchmentDim, 0.55);
-    for (final mk in leaders) {
-      final len = mk.shift.distance;
+    final centers = mapMarkCenters(marks, ctrl.value, origin);
+    for (final mk in marks) {
+      if (!mk.leader) continue;
+      final at = MatrixUtils.transformPoint(ctrl.value, mk.at - origin);
+      final shift = centers[mk.id]! - at;
+      final len = shift.distance;
       if (len < 1) continue;
-      final dir = mk.shift / len;
+      final dir = shift / len;
       for (var d = 0.0; d < len - 8; d += 4) {
         final a = mk.at + dir * (d * px);
         final b = mk.at + dir * (math.min(d + 2, len) * px);
@@ -562,7 +623,7 @@ class _ChapterPainter extends CustomPainter {
   bool shouldRepaint(_ChapterPainter old) =>
       !identical(old.frame, frame) ||
       !identical(old.jewels, jewels) ||
-      !identical(old.leaders, leaders) ||
+      !identical(old.marks, marks) ||
       old.origin != origin ||
       old.night != night ||
       old.selected != selected ||
@@ -726,15 +787,26 @@ class _ChapterMapViewState extends State<ChapterMapView> {
     return out;
   }
 
-  Offset _screenOf(MapMark mk, Offset origin) => MatrixUtils.transformPoint(_ctrl.value, mk.at - origin) + mk.shift;
+  List<MapMark> _allMarks(_Frame frame) => <MapMark>[
+    ...widget.marks,
+    if (frame.heroHere) MapMark(
+      id: '_hero', at: frame.heroPt, shift: frame.heroNormal * _ChapterPainter._hero,
+      child: const Art('assets/art/hero/sergey_marker.svg', width: _markerSize, height: _markerSize, fit: BoxFit.contain),
+    ),
+  ];
+
+  Offset _screenOf(MapMark mk, Offset origin) =>
+      mapMarkCenters(_allMarks(_frameFor()), _ctrl.value, origin)[mk.id] ??
+      MatrixUtils.transformPoint(_ctrl.value, mk.at - origin) + mk.shift;
 
   void _onTap(TapUpDetails d, Offset origin) {
     final screen = MatrixUtils.transformPoint(_ctrl.value, d.localPosition);
     String? best;
     var bestD = 24.0;
+    final centers = mapMarkCenters(_allMarks(_frameFor()), _ctrl.value, origin);
     for (final mk in widget.marks) {
       if (!mk.tappable) continue;
-      final dd = (_screenOf(mk, origin) - screen).distance;
+      final dd = (centers[mk.id]! - screen).distance;
       if (dd < bestD) {
         bestD = dd;
         best = mk.id;
@@ -781,15 +853,7 @@ class _ChapterMapViewState extends State<ChapterMapView> {
       }
       final frame = _frameFor();
       final sel = _selectedMark;
-      final leaders = <MapMark>[for (final mk in widget.marks) if (mk.leader) mk];
-      final heroMark = MapMark(
-        id: '_hero',
-        at: frame.heroPt,
-        shift: frame.heroNormal * _ChapterPainter._hero,
-        child: const Art('assets/art/hero/sergey_marker.svg',
-            width: _markerSize, height: _markerSize, fit: BoxFit.contain),
-      );
-      final marks = <MapMark>[...widget.marks, if (frame.heroHere) heroMark];
+      final marks = _allMarks(frame);
       return SizedBox.fromSize(
         size: vp,
         child: ClipRect(
@@ -820,7 +884,7 @@ class _ChapterMapViewState extends State<ChapterMapView> {
                               geo: _geo,
                               frame: frame,
                               jewels: _jewelsFor(),
-                              leaders: leaders,
+                              marks: marks,
                               origin: origin,
                               ctrl: _ctrl,
                               night: widget.night,

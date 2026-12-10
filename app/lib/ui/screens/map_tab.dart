@@ -411,7 +411,8 @@ class _MapTabState extends ConsumerState<MapTab> {
         marks.add(MapMark(
           id: id,
           at: pt,
-          shift: -side * (virtual ? 12.0 : 19.0),
+          shift: -side * (virtual ? 18.0 : 24.0),
+          leader: true,
           tappable: true,
           child: _MarketBadge(lit: !virtual, selected: _sel == id),
         ));
