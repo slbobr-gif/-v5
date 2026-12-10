@@ -1594,8 +1594,8 @@ class _GiftsHeader extends StatelessWidget {
           border: Border.all(color: Palette.zoneWild),
         ),
         child: Row(children: [
-          Text('$title · $count',
-              style: const TextStyle(color: Palette.parchment, fontSize: 13, fontWeight: FontWeight.w700)),
+          Flexible(child: Text('$title · $count',
+              style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.w700))),
           const SizedBox(width: Gap.s),
           Expanded(
             child: open

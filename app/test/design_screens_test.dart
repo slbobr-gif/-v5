@@ -16,6 +16,8 @@ import 'package:putnik/engine/state.dart';
 import 'package:putnik/platform/steps_platform.dart';
 import 'package:putnik/l10n/app_localizations.dart';
 import 'package:putnik/ui/screens/home.dart';
+import 'package:putnik/ui/screens/hero_tab.dart';
+import 'package:putnik/engine/engine.dart';
 import 'package:putnik/ui/screens/stop_screens.dart';
 import 'package:putnik/ui/screens/settings_screen.dart';
 import 'package:putnik/ui/screens/coin_shop_screen.dart';
@@ -292,10 +294,83 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(names.length, 40);
+    // Наполнение как в эталоне, но только существующие предметы и реальные лимиты.
+    final fullHero = HeroState.create(w, 27, now.millisecondsSinceEpoch, today);
+    fullHero.pos = w.chapterStartPos(2) + 1000;
+    fullHero.maxPos = fullHero.pos;
+    fullHero.applyLoadout(w, ['raincoat', 'trekking_poles', 'gas_stove', 'first_aid'],
+      {'bread': 2, 'water': 1, 'thermos': 1, 'oatmeal': 1, 'chocolate': 1});
+    fullHero.gear.add('amulet_leshy');
+    fullHero.inv['ball_yaga'] = 1;
+    fullHero.portionsLeft['thermos'] = 2;
+    fullHero.portionsLeft['oatmeal'] = 2;
+    fullHero.gearUses['gas_stove'] = 7;
+    fullHero.stats.addAll({'satiety': 10.0, 'water': 100.0, 'warmth': 70.0});
+    final engine = Engine(w, fullHero);
+    // Состояние с реальным размером рюкзака; не подменяем баланс цифрами макета.
+    expect(engine.backpackSlots(), greaterThanOrEqualTo(6));
+    expect(engine.portionsOpen('thermos'), 2);
+    final fullModel = AppModel(loading: false, content: content, hero: fullHero,
+      profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
+    final fullKey = GlobalKey();
+    await tester.pumpWidget(ProviderScope(key: const ValueKey('full-inventory'), overrides: [
+      appProvider.overrideWith(() => _FixtureController(fullModel, today, 5)),
+      uiFlagsProvider.overrideWith(_FixtureFlags.new),
+    ], child: MaterialApp(theme: displayTheme, locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales,
+      home: RepaintBoundary(key: fullKey, child: const HeroTab()))));
+    await settle();
+    Future<void> captureInventory(String name) async {
+      expect(tester.takeException(), isNull, reason: name);
+      final boundary = fullKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally { image.dispose(); }
+      });
+      names.add(name);
+    }
+    await captureInventory('inventory-full.png');
+    final poles = find.text(content.itemName('trekking_poles')).first;
+    await tester.ensureVisible(poles);
+    await tester.tap(poles);
+    await settle();
+    expect(find.byKey(const ValueKey<String>('gear:trekking_poles')), findsOneWidget);
+    await captureInventory('inventory-selected-gear.png');
+    final thermos = find.text(content.itemName('thermos')).first;
+    await tester.ensureVisible(thermos);
+    await tester.tap(thermos);
+    await settle();
+    expect(find.byKey(const ValueKey<String>('gear:trekking_poles')), findsNothing);
+    final details = find.byKey(const ValueKey<String>('pack:thermos'));
+    expect(details, findsOneWidget);
+    await tester.ensureVisible(details);
+    await settle();
+    await captureInventory('inventory-selected-thermos.png');
+    final gifts = find.textContaining(AppLocalizations.of(tester.element(find.byType(HeroTab))).heroGiftsTitle).first;
+    await tester.ensureVisible(gifts);
+    await tester.tap(gifts);
+    await settle();
+    final gift = find.text(content.itemName('amulet_leshy')).first;
+    await tester.ensureVisible(gift);
+    await tester.tap(gift);
+    await settle();
+    expect(find.byKey(const ValueKey<String>('pack:thermos')), findsNothing);
+    final giftDetails = find.byKey(const ValueKey<String>('gift:amulet_leshy'));
+    expect(giftDetails, findsOneWidget);
+    await tester.ensureVisible(giftDetails);
+    await settle();
+    await captureInventory('inventory-selected-gift.png');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(names.length, 44);
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
       'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
+      'Four additional inventory frames exercise actual item selection, remaining portions and gift description; no actions consuming items.\n'
       'Completed encounters and 8 stop screens and 6 extra screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
       '${names.join('\n')}\n'));
   }, skip: !enabled);

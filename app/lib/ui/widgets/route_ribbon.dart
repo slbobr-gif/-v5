@@ -172,10 +172,12 @@ class RouteRibbonCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     TourAnchor(
                       id: 'next',
-                      child: Text(
-                        '${l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm)))} · ${zoneName(l, zone)}',
-                        style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim),
-                      ),
+                      child: Wrap(spacing: 4, children: [
+                        Text(l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm))),
+                          style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim)),
+                        TourAnchor(id: 'zone', child: Text(zoneName(l, zone),
+                          style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim))),
+                      ]),
                     ),
                   ],
                 ),
@@ -184,7 +186,6 @@ class RouteRibbonCard extends StatelessWidget {
               AccentChipButton(label: l.tabMap, icon: Icons.map_outlined, onTap: onMap),
             ],
           ),
-          TourAnchor(id: 'zone', child: Tooltip(message: zoneName(l, zone), child: const SizedBox(height: 1))),
           const SizedBox(height: 4),
           Semantics(
             label: l.homeRouteA11y(
