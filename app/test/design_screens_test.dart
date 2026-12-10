@@ -131,6 +131,11 @@ void main() {
         home: RepaintBoundary(key: boundaryKey, child: const HomeShell()),
       )));
       await settle();
+      if (ch == 1) {
+        final thought = find.byKey(const ValueKey('path-thought'));
+        expect(thought, findsOneWidget);
+        expect(tester.getTopLeft(thought).dy, lessThan(size.height - 96), reason: 'main thought starts above dock on the normal first-chapter fixture');
+      }
       for (var tab = 0; tab < 4; tab++) {
         // Нижняя навигация реального HomeShell, не тестовая копия.
         if (tab > 0) {

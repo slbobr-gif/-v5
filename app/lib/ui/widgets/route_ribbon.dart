@@ -146,94 +146,50 @@ class RouteRibbonCard extends StatelessWidget {
     final chapterBounds = <double>[for (final c in w.chapters) w.posOf['${c['to']}'] ?? w.length];
 
     return Container(
-      decoration: cardDecoration(),
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                          text: l.homeNextKm(ribbonKm(kmToEnd)),
-                          style: const TextStyle(color: Palette.accent),
-                        ),
-                        const TextSpan(text: ' '),
-                        TextSpan(text: l.homeRouteTo(toId)),
-                      ]),
-                      style: const TextStyle(fontFamily: 'serif', fontSize: 24, fontWeight: FontWeight.w700, height: 1.1),
-                    ),
-                    const SizedBox(height: 3),
-                    TourAnchor(
-                      id: 'next',
-                      child: Wrap(spacing: 4, children: [
-                        Text(l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm))),
-                          style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim)),
-                        TourAnchor(id: 'zone', child: Text(zoneName(l, zone),
-                          style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim))),
-                      ]),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Gap.s),
+      decoration: cardDecoration(), clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Positioned.fill(child: ChapterArtwork(chapter: ch, route: true, shade: false)),
+        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0xE6071C20), Color(0x44071C20), Color(0xC0071C20)], stops: [0, .48, 1])))),
+        Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 5), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: l.homeNextKm(ribbonKm(kmToEnd)), style: const TextStyle(color: Palette.accent)),
+                  const TextSpan(text: ' '), TextSpan(text: l.homeRouteTo(toId)),
+                ]), style: const TextStyle(fontFamily: 'serif', fontSize: 23, fontWeight: FontWeight.w700, height: 1.05)),
+                const SizedBox(height: 2),
+                TourAnchor(id: 'next', child: Wrap(spacing: 4, children: [
+                  Text(l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm))),
+                    style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.15, color: Palette.parchmentDim)),
+                  TourAnchor(id: 'zone', child: Text(zoneName(l, zone),
+                    style: const TextStyle(fontSize: 10, height: 1.15, color: Palette.parchmentDim))),
+                ])),
+              ])),
+              const SizedBox(width: 6),
               AccentChipButton(label: l.tabMap, icon: Icons.map_outlined, onTap: onMap),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Semantics(
-            label: l.homeRouteA11y(
-              ch,
-              _num.format(((hero - data.start) / 1000).round()),
-              _num.format(((data.end - data.start) / 1000).round()),
-              nextName,
-            ),
-            child: ExcludeSemantics(
-              child: SizedBox(
-                height: 70,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(fit: StackFit.expand, children: [
-                    ChapterArtwork(chapter: ch, route: true, shade: false),
-                    CustomPaint(
-                  size: Size.infinite,
-                  painter: _RibbonPainter(
-                    data: data,
-                    hero: hero,
-                    prevName: (prev != null && prev.pos > data.start + 1) ? prev.name : null,
-                    startName: ch == 1 ? l.statsFrom : (data.places.isNotEmpty ? data.places.first.name : fromName),
-                    endName: toName,
-                    endKmLabel: l.homeNextKm(ribbonKm(kmToEnd)),
-                  ),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format(totalKm.round()))}',
-            textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 12)),
-          const SizedBox(height: 2),
-          SizedBox(
-            height: 14,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _WholePainter(bounds: chapterBounds, length: w.length, hero: heroPos),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Tooltip(message: l.homeRouteRest(_num.format((totalKm - doneKm).round())),
-            child: Text(l.homeRouteWhole(_num.format(doneKm.round()), _num.format(totalKm.round())),
-              textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', fontSize: 11, color: Palette.parchmentDim))),
-        ],
-      ),
+            ]),
+            const SizedBox(height: 2),
+            Semantics(label: l.homeRouteA11y(ch, _num.format(((hero - data.start) / 1000).round()),
+              _num.format(((data.end - data.start) / 1000).round()), nextName),
+              child: ExcludeSemantics(child: SizedBox(height: 64, child: CustomPaint(
+                size: Size.infinite, painter: _RibbonPainter(data: data, hero: hero,
+                  prevName: (prev != null && prev.pos > data.start + 1) ? prev.name : null,
+                  startName: ch == 1 ? l.statsFrom : (data.places.isNotEmpty ? data.places.first.name : fromName),
+                  endName: toName, endKmLabel: l.homeNextKm(ribbonKm(kmToEnd))),
+              )))),
+            Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format(totalKm.round()))}',
+              textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 11.5, height: 1.1)),
+            SizedBox(height: 12, child: CustomPaint(size: Size.infinite,
+              painter: _WholePainter(bounds: chapterBounds, length: w.length, hero: heroPos))),
+            Tooltip(message: l.homeRouteRest(_num.format((totalKm - doneKm).round())),
+              child: Text(l.homeRouteWhole(_num.format(doneKm.round()), _num.format(totalKm.round())),
+                textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', fontSize: 10.5, height: 1.1, color: Palette.parchmentDim))),
+          ],
+        )),
+      ]),
     );
   }
 }
@@ -317,7 +273,7 @@ class _RibbonPainter extends CustomPainter {
     final left = 5.0;
     final right = math.max(left, wd - 5);
     double safeX(double x) => x.clamp(left, right).toDouble();
-    const y = 39.0;
+    const y = 35.0;
     final h = safeX(hx);
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(4, Palette.ink, .9));
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(1.7, Palette.parchmentDim, .8));
@@ -344,9 +300,9 @@ class _RibbonPainter extends CustomPainter {
     bool free(Rect r) => !taken.any((t) => t.inflate(3).overlaps(r));
     void label(String text, double x, TextStyle st, TextAlign al) {
       if (text.isEmpty) return;
-      final r = paintLabel(canvas, text, x, 60, st, align: al, dryRun: true, minX: 0, maxX: wd);
+      final r = paintLabel(canvas, text, x, 53, st, align: al, dryRun: true, minX: 0, maxX: wd);
       if (!free(r)) return;
-      paintLabel(canvas, text, x, 60, st, align: al, minX: 0, maxX: wd);
+      paintLabel(canvas, text, x, 53, st, align: al, minX: 0, maxX: wd);
       taken.add(r);
     }
 
@@ -447,7 +403,7 @@ class _WholePainter extends CustomPainter {
     final len = math.max(1.0, length);
     double xOf(double pos) => (pos / len).clamp(0.0, 1.0) * wd;
     final hx = xOf(hero);
-    const y = 7.0;
+    const y = 6.0;
     final left = 4.0, right = math.max(4.0, wd - 4.0);
     double safeX(double x) => x.clamp(left, right).toDouble();
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(3.0, Palette.inkHigh));

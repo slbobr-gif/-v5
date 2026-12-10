@@ -194,6 +194,18 @@ class ChapterArtwork extends StatelessWidget {
         alignment: route ? Alignment.topCenter : Alignment.centerRight,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink)),
+      if (chapter == 1 && !route)
+        Align(alignment: Alignment.centerRight, child: FractionallySizedBox(
+          widthFactor: .68, heightFactor: 1,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => const LinearGradient(colors: [Colors.transparent, Colors.white, Colors.white],
+              stops: [0, .28, 1]).createShader(rect),
+            child: Image.asset('assets/art/scenes/chapter_1_city_header.webp',
+              fit: BoxFit.cover, alignment: Alignment.bottomCenter,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          ),
+        )),
       if (shade && !route)
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.centerLeft, end: Alignment.centerRight,

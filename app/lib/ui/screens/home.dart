@@ -214,7 +214,7 @@ class _DockTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = Opacity(opacity: active ? 1 : .9, child: Art(icon, width: 41, height: 41, fit: BoxFit.contain));
+    final glyph = Opacity(opacity: active ? 1 : .9, child: Art(icon, width: 46, height: 42, fit: BoxFit.contain));
     return Semantics(
       button: true,
       selected: active,
@@ -236,7 +236,7 @@ class _DockTab extends StatelessWidget {
               color: active ? null : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: active ? Palette.accent : Colors.transparent),
-              boxShadow: active ? [BoxShadow(color: Palette.accent.withAlpha(30), blurRadius: 8)] : null,
+              boxShadow: active ? [BoxShadow(color: Palette.accent.withAlpha(65), blurRadius: 12, spreadRadius: 1)] : null,
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -808,42 +808,58 @@ class _ChallengeCard extends ConsumerWidget {
     final reward = item.isEmpty
         ? l.challengeRewardCoins(toI(ch['coins']))
         : l.challengeReward(toI(ch['coins']), m.content!.itemName(item));
+    final status = done ? l.challengeDone : (failed ? l.challengeFailed : l.challengeDaysLeft(left));
+    final progress = of == 0 ? 0.0 : (n / of).clamp(0.0, 1.0).toDouble();
+    void details() => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(l.challengeKicker),
+      content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        if (title.isNotEmpty) Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700)),
+        Text(goal),
+        const SizedBox(height: 8),
+        AccentProgress(value: progress, color: failed ? Palette.ember : Palette.accent),
+        Text('$n / $of · $status'),
+        const SizedBox(height: 6),
+        Text(reward, style: const TextStyle(color: Palette.coin)),
+        if (flavor.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(flavor,
+          style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.parchmentDim))),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(MaterialLocalizations.of(ctx).closeButtonLabel))],
+    ));
     return SectionCard(
-      padding: const EdgeInsets.all(8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          const ReferenceGlyph('challenge_target', size: 34),
-          const SizedBox(width: 8),
-          Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: const EdgeInsets.fromLTRB(7, 5, 6, 5),
+      child: Column(children: [
+        InkWell(onTap: details, borderRadius: BorderRadius.circular(9), child: Row(children: [
+          const ReferenceGlyph('challenge_target', size: 37),
+          const SizedBox(width: 6),
+          Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l.challengeKicker, style: const TextStyle(fontFamily: 'serif', fontSize: 16,
-              fontWeight: FontWeight.w700, height: 1.1)),
-            Text(title, style: const TextStyle(fontSize: 11.5, color: Palette.parchment)),
-            Text(goal, style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim)),
+              fontWeight: FontWeight.w700, height: 1.05)),
+            Text(goal.isEmpty ? title : goal, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.12, color: Palette.parchment)),
             const SizedBox(height: 4),
-            AccentProgress(value: of == 0 ? 0 : n / of, color: failed ? Palette.ember : Palette.accent),
+            AccentProgress(value: progress, color: failed ? Palette.ember : Palette.accent),
           ])),
-          const SizedBox(width: 8),
-          Flexible(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(reward, textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'serif', fontSize: 12, color: Palette.coin)),
-            Text('$n / $of', style: const TextStyle(fontSize: 11, color: Palette.parchment)),
-            Text(done ? l.challengeDone : (failed ? l.challengeFailed : l.challengeDaysLeft(left)),
-              textAlign: TextAlign.end, style: const TextStyle(color: Palette.parchmentDim, fontSize: 10)),
+          const SizedBox(width: 6),
+          Container(width: 1, height: 35, color: Palette.chipLine),
+          const SizedBox(width: 6),
+          Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(reward, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.1, color: Palette.coin)),
+            Text('$n / $of', style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.1, color: Palette.parchment)),
+            Text(status, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 9, height: 1.1, color: Palette.parchmentDim)),
           ])),
-        ]),
-        if (flavor.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 2, left: 42),
-            child: Text(flavor, style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.parchmentDim, fontSize: 10.5))),
-        if (done)
-          FilledButton.icon(
-            onPressed: () async {
-              await c.claimChallenge();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.challengeClaimed(reward))));
-              }
-            },
-            icon: const Icon(Icons.card_giftcard),
-            label: Text(l.challengeClaim),
-          ),
+          const Icon(Icons.chevron_right, size: 14, color: Palette.parchmentDim),
+        ])),
+        if (done) FilledButton.icon(
+          onPressed: () async {
+            await c.claimChallenge();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.challengeClaimed(reward))));
+            }
+          },
+          icon: const Icon(Icons.card_giftcard), label: Text(l.challengeClaim),
+        ),
       ]),
     );
   }
@@ -907,8 +923,9 @@ class StepRewardRail extends StatelessWidget {
                     width: i == next ? 1.8 : 1)),
                   child: awarded.contains(i) ? const Icon(Icons.check, size: 11, color: Palette.ink) : null),
                 const SizedBox(height: 3),
-                Text(_num.format(toI(tiers[i]['steps'])), maxLines: 1,
-                  style: const TextStyle(fontFamily: 'serif', fontSize: 8.5, height: 1.1)),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: FittedBox(fit: BoxFit.scaleDown,
+                  child: Text(_num.format(toI(tiers[i]['steps'])), maxLines: 1,
+                    style: const TextStyle(fontFamily: 'serif', fontSize: 8.5, height: 1.1)))),
                 Text('+${toI(tiers[i]['coins'])}', style: const TextStyle(fontFamily: 'serif', fontSize: 9.5,
                   height: 1.1, color: Palette.coin)),
               ]),
@@ -970,7 +987,7 @@ class _TodayCard extends ConsumerWidget {
             ])),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(l.homeStepCoins(earned), textAlign: TextAlign.end,
-                style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
+                style: const TextStyle(fontFamily: 'serif', color: Palette.coin, fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w600)),
               // Баланс доступен в рюкзаке; в «Сегодня» показываем именно награду за шаги.
               
               Text(next == null ? l.allGoalsDone : l.nextGoal(_num.format(toI(next['steps'])), toI(next['coins'])),
@@ -1031,7 +1048,8 @@ class _ThoughtCard extends ConsumerWidget {
                   Expanded(child: Text(l.thoughtLockedTitle(c.thoughtNumber(day)), style: const TextStyle(fontSize: 12))),
                 ])
               else ...[
-                Text('«${t.quote}»', style: const TextStyle(fontFamily: 'serif', fontSize: 13, fontStyle: FontStyle.italic, height: 1.25)),
+                Text('«${t.quote}»', maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'serif', fontSize: 12, fontStyle: FontStyle.italic, height: 1.15)),
                 Align(alignment: Alignment.centerRight, child: Text('— ${t.author}',
                   style: const TextStyle(fontFamily: 'serif', color: Palette.parchmentDim, fontSize: 11.5))),
               ],
