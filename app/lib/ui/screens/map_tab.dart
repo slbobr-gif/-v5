@@ -414,12 +414,15 @@ class _MapTabState extends ConsumerState<MapTab> {
         if (!reached && nextId == null) nextId = pid;
         final kind = p['kind'];
         final big = kind == 'city' || kind == 'start' || kind == 'finish';
+        final label = _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big,
+          reached: reached, artwork: mapPlaceArtwork(pid));
         labels.add(MapMark(
           id: 'lbl:$pid',
           at: pt,
           shift: side * (big ? 11.0 : 9.0),
           align: side.dx >= 0 ? Alignment.centerLeft : Alignment.centerRight,
-          child: _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big, reached: reached, artwork: mapPlaceArtwork(pid)),
+          labelFootprint: label.footprint,
+          child: label,
         ));
         final id = 'place:$pid';
         marks.add(MapMark(id: id, at: pt, tappable: true, child: const SizedBox(width: 1, height: 1)));
@@ -1079,6 +1082,17 @@ class _PlaceLabel extends StatelessWidget {
   final bool big;
   final bool reached;
   final String? artwork;
+
+  Size get footprint {
+    final painter = TextPainter(text: TextSpan(text: text, style: TextStyle(
+      fontFamily: 'serif', fontSize: big ? 12 : 11, fontWeight: FontWeight.w400)),
+      textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling, maxLines: 1)..layout();
+    final width = painter.width + 10;
+    final height = painter.height + 6;
+    painter.dispose();
+    return Size(math.max(width, artwork == null ? 0.0 : (big ? 46.0 : 34.0)),
+      height + (artwork == null ? 0.0 : (big ? 30.0 : 21.0)));
+  }
 
   @override
   Widget build(BuildContext context) {

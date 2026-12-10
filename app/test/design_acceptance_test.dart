@@ -202,6 +202,21 @@ void main() {
       expect(mapMarkCenters(marks, m, Offset.zero), centers);
     }
   });
+  test('map badges reserve the visible place label footprint', () {
+    const at = Offset(100, 100);
+    const label = MapMark(id: 'lbl:town', at: at, shift: Offset(11, 0),
+      align: Alignment.centerLeft, labelFootprint: Size(72, 20), child: SizedBox.shrink());
+    const badge = MapMark(id: 'event', at: at, shift: Offset(26, 0),
+      tappable: true, leader: true, child: SizedBox.shrink());
+    for (final scale in [1.0, 3.0]) {
+      final matrix = Matrix4.diagonal3Values(scale, scale, 1);
+      final centers = mapMarkCenters([label, badge], matrix, Offset.zero);
+      final area = Rect.fromLTWH(100 * scale + 11, 100 * scale - 10, 72, 20).inflate(15);
+      expect(area.contains(centers['event']!), isFalse);
+      expect((centers['event']! - at * scale).distance, lessThanOrEqualTo(72));
+      expect(centers['lbl:town'], at * scale + const Offset(11, 0));
+    }
+  });
   test('map place illustrations correspond only to actual place ids', () async {
     final content = await loadGameContent();
     final ids = content.world.places.map((p) => p['id']).whereType<String>().toSet();

@@ -419,6 +419,7 @@ class MapMark {
     this.align = Alignment.center,
     this.tappable = false,
     this.leader = false,
+    this.labelFootprint,
   });
 
   final String id;
@@ -428,20 +429,29 @@ class MapMark {
   final Alignment align;
   final bool tappable;
   final bool leader;
+  /// Measured screen-space label size, reserved before placing encounter badges.
+  final Size? labelFootprint;
 }
 
 /// Одна раскладка для значков, выносок, hit-test и всплывающей карточки.
 /// Метки не меняют координату события: только визуальное смещение от маршрута.
-/// Герой и места имеют приоритет; подписи не участвуют в раскладке круглых значков.
+/// Герой, места и их подписи имеют приоритет; значки стараются не перекрывать текст.
 Map<String, Offset> mapMarkCenters(List<MapMark> marks, Matrix4 matrix, Offset origin) {
   final centers = <String, Offset>{};
   final occupied = <Offset>[];
+  final labelAreas = <Rect>[];
   Offset anchor(MapMark m) => MatrixUtils.transformPoint(matrix, m.at - origin);
   for (final m in marks) {
     if (m.shift == Offset.zero || m.id == '_hero' || !m.tappable) {
       final pt = anchor(m) + m.shift;
       centers[m.id] = pt;
       if (m.tappable || m.id == '_hero') occupied.add(pt);
+      final footprint = m.labelFootprint;
+      if (footprint != null) {
+        final topLeft = pt - Offset((m.align.x + 1) / 2 * footprint.width,
+          (m.align.y + 1) / 2 * footprint.height);
+        labelAreas.add((topLeft & footprint).inflate(2));
+      }
     }
   }
   for (final m in marks) {
@@ -463,6 +473,12 @@ Map<String, Offset> mapMarkCenters(List<MapMark> marks, Matrix4 matrix, Offset o
       var d = (pt - at).distance;
       for (final other in occupied) {
         d = math.min(d, (pt - other).distance);
+      }
+      for (final area in labelAreas) {
+        final dx = math.max(0.0, math.max(area.left - pt.dx, pt.dx - area.right));
+        final dy = math.max(0.0, math.max(area.top - pt.dy, pt.dy - area.bottom));
+        // 14 logical pixels from the label edge keeps a 26px spirit medal clear.
+        d = math.min(d, math.sqrt(dx * dx + dy * dy) + 10);
       }
       return d;
     }
@@ -622,24 +638,36 @@ class _ChapterPainter extends CustomPainter {
     }
     canvas.drawRect(view, solid(Palette.ink));
     if (line.land.isNotEmpty) {
-      canvas.drawRect(view, solid(Palette.sea));
+      canvas.drawRect(view, linearFill(view.topCenter, view.bottomCenter,
+        const [Color(0xFF335D64), Color(0xFF20434C), Color(0xFF142C36)], Glass.stops3));
       for (final p in line.land) {
         canvas.save();
         canvas.clipPath(p);
         paintLand();
         canvas.restore();
       }
+      // Subtle coastal highlight follows the existing land polygon, not invented geography.
+      for (final p in line.land) {
+        canvas.drawPath(p, stroke(3.0 * px, const Color(0xFF8DAAA7), .17));
+        canvas.drawPath(p, stroke(.75 * px, const Color(0xFF8DAAA7), .38));
+      }
     } else {
       paintLand();
     }
 
-    // вода стеклом: небо с прозрачностью, свинцовая кромка
-    final waterFill = linearFill(view.topCenter, view.bottomCenter, _skyGlass, Glass.stops3);
-    final waterEdge = stroke(0.9 * px, const Color(0xFF577D7C), .65);
-    final bankEdge = stroke(3.2 * px, Palette.parchmentDim, .15);
+    // Depth and soft shoreline tint follow the existing lake boundaries.
+    final waterEdge = stroke(.75 * px, const Color(0xFF8DAAA7), .48);
+    final bankEdge = stroke(4.0 * px, Palette.parchmentDim, .13);
     for (final p in line.water) {
+      final b = p.getBounds();
+      if (b.isEmpty) continue;
       canvas.drawPath(p, bankEdge);
-      canvas.drawPath(p, waterFill);
+      canvas.drawPath(p, linearFill(b.topLeft, b.bottomRight, _skyGlass, Glass.stops3));
+      canvas.save();
+      canvas.clipPath(p);
+      canvas.drawPath(p, stroke(15 * px, const Color(0xFF6D9995), .12));
+      canvas.drawPath(p, stroke(6 * px, const Color(0xFF8DAAA7), .13));
+      canvas.restore();
       canvas.drawPath(p, waterEdge);
     }
     final r1 = stroke(3.8 * px, Palette.ink);
