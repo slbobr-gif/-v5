@@ -5,6 +5,8 @@ import 'package:putnik/ui/screens/map_tab.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/vessels.dart';
 import 'package:putnik/ui/widgets/chapter_map.dart';
+import 'package:putnik/ui/widgets/common.dart';
+import 'package:putnik/data/content_repository.dart';
 
 void main() {
   test('future encounters cannot be completed, even with an inconsistent record', () {
@@ -65,6 +67,20 @@ void main() {
     await tester.tap(find.text('25%'));
     expect(taps, 1);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('all six real chapters have separate header and route art', (tester) async {
+    final content = await loadGameContent();
+    final ids = content.world.chapters.map((c) => c['id']).toList();
+    expect(ids, [1, 2, 3, 4, 5, 6]);
+    final paths = <String>{};
+    for (final id in ids.cast<int>()) {
+      for (final route in [false, true]) {
+        final path = chapterArtworkPath(id, route: route);
+        expect(paths.add(path), isTrue);
+        expect((await rootBundle.load(path)).lengthInBytes, greaterThan(100));
+      }
+    }
+    expect(paths.length, 12);
   });
   testWidgets('approved navigation pictograms and chapter one art are in asset bundle', (tester) async {
     for (final path in [

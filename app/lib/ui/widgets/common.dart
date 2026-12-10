@@ -138,35 +138,36 @@ class SectionCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- v5.3: единый стиль разделов
 
-/// Общий пейзаж главы. Для первой главы — фрагмент утверждённого макета без текста;
-/// остальные пока используют существующие сюжетные иллюстрации соответствующих мест.
+/// Шесть реальных глав — две иллюстрации для каждой, без текста и игровых данных.
+String chapterArtworkPath(int chapter, {bool route = false}) {
+  final id = chapter.clamp(1, 6);
+  return 'assets/art/scenes/chapter_${id}_${route ? 'route' : 'header'}.webp';
+}
+
 class ChapterArtwork extends StatelessWidget {
-  const ChapterArtwork({super.key, required this.chapter, this.shade = true});
+  const ChapterArtwork({super.key, required this.chapter, this.shade = true, this.route = false});
   final int chapter;
-  final bool shade;
+  final bool shade, route;
   @override
   Widget build(BuildContext context) {
-    final path = switch (chapter) {
-      2 => 'assets/art/scenes/town.svg',
-      3 => 'assets/art/scenes/lake.svg',
-      4 => 'assets/art/scenes/forest.svg',
-      5 => 'assets/art/scenes/road.svg',
-      _ => 'assets/art/finale/teriberka.svg',
-    };
     return Stack(fit: StackFit.expand, children: [
-      if (chapter == 1)
-        Image.asset('assets/art/scenes/chapter_1_header.webp', fit: BoxFit.cover, alignment: Alignment.centerRight,
-          errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink))
-      else
-        Art(path, fit: BoxFit.cover),
-      if (shade)
+      const ColoredBox(color: Palette.ink),
+      Image.asset(chapterArtworkPath(chapter, route: route),
+        fit: route ? BoxFit.fitWidth : BoxFit.cover,
+        alignment: route ? Alignment.topCenter : Alignment.centerRight,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink)),
+      if (shade && !route)
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.centerLeft, end: Alignment.centerRight,
-          colors: [Color(0xE6071C20), Color(0x78071C20), Color(0x45071C20)],
+          colors: [Color(0xE6071C20), Color(0x78071C20), Color(0x20071C20)],
         ))),
-      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+      DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x20071C20), Color(0x00071C20), Color(0xE6071C20)], stops: [0, .55, 1],
+        colors: route
+          ? const [Color(0x00071C20), Color(0x22071C20), Palette.ink]
+          : const [Color(0x20071C20), Color(0x00071C20), Color(0xE6071C20)],
+        stops: route ? const [0, .28, .75] : const [0, .55, 1],
       ))),
     ]);
   }

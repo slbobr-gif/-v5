@@ -174,7 +174,7 @@ class RouteRibbonCard extends StatelessWidget {
                         const TextSpan(text: ' '),
                         TextSpan(text: l.homeRouteTo(toId)),
                       ]),
-                      style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.15),
+                      style: const TextStyle(fontFamily: 'serif', fontSize: 25, fontWeight: FontWeight.w700, height: 1.15),
                     ),
                     const SizedBox(height: 6),
                     TourAnchor(id: 'zone', child: SwatchChip(label: zoneName(l, zone), color: Palette.zone(zone))),
@@ -207,7 +207,7 @@ class RouteRibbonCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(fit: StackFit.expand, children: [
-                    ChapterArtwork(chapter: ch),
+                    ChapterArtwork(chapter: ch, route: true, shade: false),
                     CustomPaint(
                   size: Size.infinite,
                   painter: _RibbonPainter(
@@ -244,6 +244,9 @@ class RouteRibbonCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          Text('${l.statsFrom} → ${l.statsTo} · ${_num.format(totalKm.round())} км',
+            textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 12)),
+          const SizedBox(height: 5),
           SizedBox(
             height: 14,
             child: CustomPaint(
@@ -347,58 +350,31 @@ class _RibbonPainter extends CustomPainter {
     final span = math.max(1.0, data.end - data.start);
     double xOf(double pos) => ((pos - data.start) / span).clamp(0.0, 1.0) * wd;
     final hx = xOf(hero);
-    const band = Rect.fromLTRB(0, _top, 0, _bot);
-
-    // свечение под героем
-    canvas.drawCircle(Offset(hx, 48), 26, radialFill(Offset(hx, 48), 26, _turqGlowSoft, const [0, .55, 1]));
-
-    // стёкла зон: до героя — яркие, после — тёмные
-    for (final s in data.segs) {
-      final a = xOf(s.a);
-      final b = xOf(s.b);
-      if (hx > a) _pane(canvas, a, math.min(b, hx), band, lit: true, zone: s.zone);
-      if (hx < b) _pane(canvas, math.max(a, hx), b, band, lit: false, zone: s.zone);
-    }
-    // блик по пройденному
-    if (hx > 0) canvas.drawRect(Rect.fromLTWH(0, _top, hx, 3.5), solid(Colors.white, 0.18));
-
-    // места главы
+    // Тонкая линия; реальная геометрия и прогресс неизменны.
+    final left = 5.0;
+    final right = math.max(left, wd - 5);
+    double safeX(double x) => x.clamp(left, right).toDouble();
+    const y = 48.0;
+    final h = safeX(hx);
+    canvas.drawLine(Offset(left, y), Offset(right, y), stroke(4, Palette.ink, .9));
+    canvas.drawLine(Offset(left, y), Offset(right, y), stroke(1.7, Palette.parchmentDim, .8));
+    if (h > left) canvas.drawLine(Offset(left, y), Offset(h, y), stroke(2.4, Palette.accent));
     final places = data.places;
-    for (var i = 0; i < places.length; i++) {
-      final p = places[i];
-      final x = xOf(p.pos);
+    for (final p in places) {
+      final pt = Offset(safeX(xOf(p.pos)), y);
       final passed = p.pos <= hero + 1;
-      final isStart = i == 0 && (p.pos - data.start).abs() < 1;
-      final isEnd = (p.pos - data.end).abs() < 1;
-      if (isStart) {
-        _arch(canvas, 0, 9, 18, passed ? null : _markerGrey);
-      } else if (isEnd) {
-        _arch(canvas, wd - 9, wd, 18, passed ? null : _markerGrey);
-      } else {
-        canvas.drawLine(Offset(x, 33), Offset(x, 63), stroke(2.8));
-        if (passed) {
-          _arch(canvas, x - 3.5, x + 3.5, 21, null);
-        } else {
-          canvas.drawCircle(Offset(x, 28), 3, solid(_markerGrey));
-          canvas.drawCircle(Offset(x, 28), 3, stroke(1.2));
-        }
-      }
+      canvas.drawCircle(pt, 4.1, solid(Palette.ink));
+      canvas.drawCircle(pt, 3.0, solid(passed ? Palette.accent : Palette.parchment));
+      canvas.drawCircle(pt, 3.0, stroke(.7, Palette.parchmentDim));
     }
 
-    // фишка героя
-    canvas.drawLine(Offset(hx, 30), Offset(hx, 64), stroke(2.2, Palette.accent));
-    canvas.drawLine(Offset(hx, 24), Offset(hx, 33), stroke(3));
-    canvas.drawLine(Offset(hx, 24), Offset(hx, 33), stroke(1.4, Palette.accent));
-    canvas.drawCircle(Offset(hx, 14), 20.9, radialFill(Offset(hx, 14), 20.9, _turqGlow, const [0, .55, 1]));
-    final disc = Offset(hx, 14);
-    canvas.drawCircle(
-      disc,
-      11,
-      radialFill(Offset(hx - 11 + 22 * 0.34, 14 - 11 + 22 * 0.28), 22 * 0.85, Glass.night, Glass.stops3),
-    );
-    canvas.drawCircle(disc, 11, stroke(1.6));
-    canvas.drawCircle(disc, 9.6, stroke(1.8, Palette.accent));
-    paintPawn(canvas, Rect.fromLTWH(hx - 6.8, 5.4, 13.6, 17.1));
+    // Один маркер игрока; не обрезается в начале/конце главы.
+    final head = Offset(h.clamp(13.0, math.max(13.0, wd - 13)).toDouble(), 18);
+    canvas.drawLine(Offset(h, y), head + const Offset(0, 10), stroke(1.4, Palette.accent));
+    canvas.drawCircle(head, 17, radialFill(head, 17, _turqGlow, const [0, .55, 1]));
+    canvas.drawCircle(head, 11, solid(Palette.inkRaised));
+    canvas.drawCircle(head, 10.4, stroke(1.4, Palette.accent));
+    paintPawn(canvas, Rect.fromCenter(center: head, width: 13.6, height: 17.1));
 
     // подписи мест (по приоритету, без наложений)
     final taken = <Rect>[];
@@ -528,22 +504,18 @@ class _WholePainter extends CustomPainter {
     final len = math.max(1.0, length);
     double xOf(double pos) => (pos / len).clamp(0.0, 1.0) * wd;
     final hx = xOf(hero);
-    var prev = 0.0;
-    for (var i = 0; i < bounds.length; i++) {
-      final a = xOf(prev);
-      final b = xOf(bounds[i]);
-      prev = bounds[i];
-      if (b - a < 0.3) continue;
-      final r = Rect.fromLTRB(a, 3, b, 10);
-      canvas.drawRect(r, solid(_chapterDark[i % _chapterDark.length]));
-      canvas.drawRect(r, stroke(1.2)..strokeCap = StrokeCap.butt);
+    const y = 7.0;
+    final left = 4.0, right = math.max(4.0, wd - 4.0);
+    double safeX(double x) => x.clamp(left, right).toDouble();
+    canvas.drawLine(Offset(left, y), Offset(right, y), stroke(3.0, Palette.inkHigh));
+    if (hx > 0) canvas.drawLine(Offset(left, y), Offset(safeX(hx), y), stroke(3, Palette.accent));
+    // Границы шести глав из World, а не из макета.
+    for (final p in [0.0, ...bounds]) {
+      final pt = Offset(safeX(xOf(p)), y);
+      canvas.drawCircle(pt, 3.5, solid(Palette.ink));
+      canvas.drawCircle(pt, 3.5, stroke(1, p <= hero ? Palette.accent : Palette.parchmentDim));
     }
-    if (hx > 0.3) {
-      final r = Rect.fromLTRB(0, 3, hx, 10);
-      canvas.drawRect(r, linearFill(r.centerLeft, r.centerRight, _hTeal, Glass.stops3));
-      canvas.drawRect(r, stroke(1.2)..strokeCap = StrokeCap.butt);
-    }
-    canvas.drawLine(Offset(hx, 0), Offset(hx, 13), stroke(2, Palette.accent));
+    canvas.drawCircle(Offset(safeX(hx), y), 3.6, solid(Palette.accent));
   }
 
   @override
