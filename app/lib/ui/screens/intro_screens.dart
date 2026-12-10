@@ -179,7 +179,7 @@ class _IntroSlidesState extends ConsumerState<IntroSlides> {
                                 children: [
                                   Semantics(
                                     label: l.introPageLabel(i + 1, slides.length),
-                                    child: Text(s.title, style: const TextStyle(fontSize: 25, height: 1.2)),
+                                    child: Text(s.title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.2, color: Palette.parchment)),
                                   ),
                                   const SizedBox(height: Gap.m),
                                   Text(s.body, style: const TextStyle(fontSize: 16, height: 1.45)),
@@ -206,7 +206,7 @@ class _IntroSlidesState extends ConsumerState<IntroSlides> {
                         width: i == _page ? 24 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: i == _page ? Palette.accent : const Color(0xFF2A3B4F),
+                          color: i == _page ? Palette.accent : Palette.inkHigh,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),

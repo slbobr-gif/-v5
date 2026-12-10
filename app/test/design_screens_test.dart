@@ -17,6 +17,12 @@ import 'package:putnik/platform/steps_platform.dart';
 import 'package:putnik/l10n/app_localizations.dart';
 import 'package:putnik/ui/screens/home.dart';
 import 'package:putnik/ui/screens/stop_screens.dart';
+import 'package:putnik/ui/screens/settings_screen.dart';
+import 'package:putnik/ui/screens/coin_shop_screen.dart';
+import 'package:putnik/ui/screens/paywall_screen.dart';
+import 'package:putnik/ui/screens/subscription_screen.dart';
+import 'package:putnik/ui/screens/watch_help_screen.dart';
+import 'package:putnik/ui/screens/journeys_screen.dart';
 import 'package:putnik/engine/world.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 
@@ -160,6 +166,7 @@ void main() {
       ('spirit-vodyanoy', waterSpirit.pos, {'type': 'event', 'event': waterSpirit.event['id']}),
       ('event', ordinary.pos, {'type': 'event', 'event': ordinary.event['id']}),
       ('market', marketPos, {'type': 'place', 'place': market['id']}),
+      ('novgorod', w.posOf['novgorod']!, {'type': 'place', 'place': 'novgorod'}),
       ('night', marketPos, {'type': 'night', 'kind': 'cool', 'gain': {'warmth': 10}, 'matches': 2, 'morning': 'quiet'}),
       ('cold', marketPos, {'type': 'cold', 'matches': 3, 'want': 3, 'gain': 20}),
       ('death', marketPos, {'type': 'death', 'place': market['id'], 'cause': 'stats', 'back': 12, 'coinsLost': 5}),
@@ -199,12 +206,61 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
-    expect(names.length, 31);
+    expect(names.length, 32);
+    // Вспомогательные экраны с настоящими виджетами; покупок и внешних действий нет.
+    final extras = <(String, Widget)>[
+      ('settings', const SettingsScreen()),
+      ('coins', const CoinShopScreen()),
+      ('paywall', const PaywallScreen(from: 'settings')),
+      ('subscription', const SubscriptionScreen()),
+      ('watch-help', const WatchHelpScreen()),
+      ('journeys', const JourneysScreen()),
+    ];
+    for (final (label, screen) in extras) {
+      final hero = HeroState.create(w, 19, now.millisecondsSinceEpoch, today);
+      hero.pos = w.chapterStartPos(2) + 1000;
+      hero.maxPos = hero.pos;
+      final model = AppModel(loading: false, content: content, hero: hero,
+        profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true,
+          sound: false, journeys: [{
+            'days': 83, 'steps': 2798654, 'distKm': 2120, 'bestSteps': 22000,
+            'events': 112, 'deaths': 0, 'questsDone': 10, 'questsTotal': 12, 'totalKm': 2099,
+            'startDay': '2026-05-01', 'endDay': '2026-07-22',
+          }]));
+      final boundaryKey = GlobalKey();
+      await tester.pumpWidget(ProviderScope(key: ValueKey(label), overrides: [
+        appProvider.overrideWith(() => _FixtureController(model, today, 5)),
+        uiFlagsProvider.overrideWith(_FixtureFlags.new),
+      ], child: MaterialApp(
+        theme: displayTheme, locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RepaintBoundary(key: boundaryKey, child: screen),
+      )));
+      await settle();
+      expect(tester.takeException(), isNull, reason: label);
+      expect(find.byType(Scrollable), findsWidgets, reason: label);
+      final name = 'extra-$label.png';
+      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally {
+          image.dispose();
+        }
+      });
+      names.add(name);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    expect(names.length, 38);
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
       'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
-      'Completed encounters and 7 stop screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
+      'Completed encounters and 8 stop screens and 6 extra screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
       '${names.join('\n')}\n'));
   }, skip: !enabled);
 }

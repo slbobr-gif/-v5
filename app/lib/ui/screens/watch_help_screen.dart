@@ -2,16 +2,19 @@
 // в Health Connect. Открывается из настроек (Откуда брать шаги) и из шага онбординга про Health Connect.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/app_controller.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
-class WatchHelpScreen extends StatelessWidget {
+class WatchHelpScreen extends ConsumerWidget {
   const WatchHelpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = ref.watch(appProvider);
     final l = AppLocalizations.of(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final items = <(IconData, String, String)>[
@@ -25,7 +28,9 @@ class WatchHelpScreen extends StatelessWidget {
       (Icons.edit_outlined, l.watchManualTitle, l.watchManualBody),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(l.watchHelpTitle)),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: m.content?.world.chapterAt(m.hero?.pos ?? 0.0) ?? 1),
+        title: ScreenTitle(title: l.watchHelpTitle)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.l + bottom),
         children: [

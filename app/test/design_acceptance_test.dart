@@ -21,6 +21,18 @@ void main() {
     expect(paths.last, 'assets/art/scenes/forest.svg');
     expect(eventArtCandidates({'art': 'river'}), ['assets/art/scenes/river.svg']);
   });
+  test('scene references match real places and supported regions', () async {
+    final forest = sceneReferencePath(1, 'forest');
+    final city = sceneReferencePath(2, 'town', placeId: 'novgorod');
+    expect(forest, isNotNull);
+    expect(city, isNotNull);
+    expect(sceneReferencePath(6, 'forest'), isNull);
+    expect(sceneReferencePath(1, 'town', placeId: 'khimki'), isNull);
+    expect(mapPlaceArtwork('novgorod'), city);
+    for (final path in [forest!, city!]) {
+      expect((await rootBundle.load(path)).lengthInBytes, greaterThan(100));
+    }
+  });
   test('painted neutral spirits have real bundled art and do not replace moods', () async {
     for (final id in ['leshy', 'vodyanoy']) {
       expect(usesPaintedSpirit({'creature': id}), isTrue);

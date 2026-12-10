@@ -591,7 +591,7 @@ class _PlaceScreen extends ConsumerWidget {
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            flexibleSpace: FlexibleSpaceBar(background: JourneySceneArt(chapter: eng.w.chapterAt(m.hero!.pos), art: art)),
+            flexibleSpace: FlexibleSpaceBar(background: JourneySceneArt(chapter: eng.w.chapterAt(m.hero!.pos), art: art, placeId: '${st['place']}')),
           ),
           SliverPadding(
             padding: _listPadding(context),

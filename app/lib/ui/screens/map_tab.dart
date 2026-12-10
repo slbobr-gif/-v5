@@ -955,6 +955,7 @@ class _LayerChip extends StatelessWidget {
 
 /// Миниатюры только тех реальных мест, для которых есть фрагменты согласованной карты.
 String? mapPlaceArtwork(String placeId) {
+  if (placeId == 'novgorod') return 'assets/art/scenes/place_novgorod.webp';
   final name = switch (placeId) {
     'kremlin' => 'moscow',
     'tver' || 'khimki' || 'gorodnya' || 'zavidovo' => placeId,

@@ -154,7 +154,7 @@ class _FirstStepScreenState extends ConsumerState<FirstStepScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l.firstStepTitle, style: Theme.of(context).textTheme.headlineSmall),
+                  Text(l.firstStepTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 25, color: Palette.parchment)),
                   const SizedBox(height: Gap.m),
                   StoryText(name.isEmpty ? l.firstStepBodyNoName : l.firstStepBody(name)),
                   const SizedBox(height: Gap.m),

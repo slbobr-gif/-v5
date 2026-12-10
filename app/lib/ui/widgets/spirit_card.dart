@@ -48,35 +48,57 @@ class SpiritArt extends StatelessWidget {
   }
 }
 
-/// Общая рамка встреч и остановок. Региональный фон не заменяет конкретного
-/// духа, его настроение или сцену: исходная иллюстрация целиком остаётся в кадре.
+/// Местный рисунок используется только для соответствующего места; лесная сцена
+/// из референса подходит первым четырём главам, не подменяет северную тундру.
+String? sceneReferencePath(int chapter, String art, {String? placeId}) {
+  if (placeId == 'novgorod') return 'assets/art/scenes/place_novgorod.webp';
+  if (art == 'forest' && chapter >= 1 && chapter <= 4) return 'assets/art/scenes/scene_birch.webp';
+  return null;
+}
+
+/// Общая рамка встреч и остановок: полноценная иллюстрация на весь фон,
+/// портреты сохраняют пропорции, общие сцены без готового рисунка используют
+/// честный региональный фон. Не рисуем костёр, которого могло не быть.
 class JourneySceneArt extends StatelessWidget {
   const JourneySceneArt({super.key, required this.chapter, required this.art,
-    this.event, this.height});
+    this.event, this.height, this.placeId});
   final int chapter;
   final String art;
   final Json? event;
   final double? height;
+  final String? placeId;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity, height: height,
-    child: Stack(fit: StackFit.expand, children: [
-      ChapterArtwork(chapter: chapter, route: true, shade: false),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: FallbackArt(
-          candidates: event == null
-            ? ['assets/art/scenes/$art.svg']
-            : eventArtCandidates(event!),
-          fit: BoxFit.contain,
-        ),
-      ),
-      const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0x70071C20), Color(0x00071C20), Color(0x00071C20), Palette.ink],
-          stops: [0, .22, .72, 1]),
-      ))),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    final creature = event?['creature'];
+    final hasSpirit = creature is String && creature.isNotEmpty;
+    final path = sceneReferencePath(chapter, art, placeId: placeId);
+    final generic = const {'road', 'town', 'village', 'night', 'forest'}.contains(art);
+    Widget region() => ChapterArtwork(chapter: chapter, route: true, shade: false);
+    return SizedBox(width: double.infinity, height: height,
+      child: Stack(fit: StackFit.expand, children: [
+        region(),
+        if (!hasSpirit && path != null)
+          Image.asset(path, fit: BoxFit.cover, alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => region()),
+        if (hasSpirit || (!generic && path == null))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: FallbackArt(
+              candidates: event == null
+                ? ['assets/art/scenes/$art.svg']
+                : eventArtCandidates(event!),
+              fit: BoxFit.contain,
+            ),
+          ),
+        if (!hasSpirit && art == 'night')
+          const ColoredBox(color: Color(0xB0061729)),
+        const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color(0x48071C20), Color(0x00071C20), Color(0x20071C20), Palette.ink],
+            stops: [0, .22, .72, 1]),
+        ))),
+      ]),
+    );
+  }
 }
