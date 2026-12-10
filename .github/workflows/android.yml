@@ -166,3 +166,14 @@ jobs:
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
+      - name: Снимки реальных экранов всех глав
+        env:
+          PUTNIK_DESIGN_EVIDENCE: "1"
+        run: flutter test test/design_screens_test.dart --reporter expanded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-evidence
+          path: app/build/design-evidence/
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,140 @@
+// Рендер реальных экранов Flutter на контролируемых состояниях.
+// Не скриншоты Android APK, не полное прохождение. Профиль и прогресс только в памяти теста.
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:putnik/app/app_controller.dart';
+import 'package:putnik/app/ui_flags.dart';
+import 'package:putnik/data/content_repository.dart';
+import 'package:putnik/data/storage.dart';
+import 'package:putnik/engine/state.dart';
+import 'package:putnik/platform/steps_platform.dart';
+import 'package:putnik/l10n/app_localizations.dart';
+import 'package:putnik/ui/screens/home.dart';
+import 'package:putnik/ui/theme/tokens.dart';
+
+class _FixtureController extends AppController {
+  _FixtureController(this.fixture, this.date, this.day);
+  final AppModel fixture;
+  final String date;
+  final int day;
+  @override
+  AppModel build() => fixture;
+  @override
+  String get today => date;
+  @override
+  int journeyDay() => day;
+  @override
+  void screen(String name) {}
+}
+
+class _FixtureFlags extends UiFlagsController {
+  @override
+  UiFlags build() => UiFlags(loaded: true, introDone: true, firstStepDone: true,
+    tourDone: true, tipsEnabled: false, journalReadAt: 1);
+  @override
+  Future<void> update(void Function(UiFlags f) change) async {
+    final f = state.copy();
+    change(f);
+    state = f;
+  }
+}
+
+Future<void> _loadFont(String family, String file) async {
+  final bytes = await File(file).readAsBytes();
+  final loader = FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final enabled = Platform.environment['PUTNIK_DESIGN_EVIDENCE'] == '1';
+  testWidgets('render and capture 4 real tabs in all 6 chapters', (tester) async {
+    const size = Size(390, 844);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final content = (await tester.runAsync(() async {
+      await _loadFont('EvidenceSans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+      await _loadFont('serif', '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf');
+      await Directory('build/design-evidence').create(recursive: true);
+      return loadGameContent();
+    }))!;
+    final w = content.world;
+    final theme = buildTheme();
+    final displayTheme = theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: 'EvidenceSans'),
+      primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'EvidenceSans'),
+    );
+    final now = DateTime.now();
+    final today = dayKey(now);
+    final labels = ['path', 'map', 'hero', 'journal'];
+    final names = <String>[];
+    Future<void> settle() async {
+      // Дать реальному декодеру растров и SVG закончить загрузку, затем отрисовать кадр.
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await tester.pumpAndSettle();
+    }
+    for (var ch = 1; ch <= 6; ch++) {
+      final hero = HeroState.create(w, 17 + ch, now.millisecondsSinceEpoch, today);
+      final a = w.chapterStartPos(ch), b = w.chapterEndPos(ch);
+      hero.pos = a + (b - a) * (ch == 1 ? .9 : .5);
+      hero.stats['satiety'] = ch.isOdd ? 10.0 : 80.0;
+      hero.stats['water'] = 100.0;
+      hero.stats['warmth'] = 75.0;
+      hero.daySteps[today] = 11300;
+      hero.claimed[today] = DayClaim(tiers: [0, 1, 2]);
+      final model = AppModel(loading: false, content: content, hero: hero,
+        profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true),
+        todaySteps: 11300, stepsStatus: const StepsStatus(sensorAvailable: true, activityPermission: true));
+      final boundaryKey = GlobalKey();
+      await tester.pumpWidget(ProviderScope(key: ValueKey(ch), overrides: [
+        appProvider.overrideWith(() => _FixtureController(model, today, ch * 5)),
+        uiFlagsProvider.overrideWith(_FixtureFlags.new),
+      ], child: MaterialApp(
+        theme: displayTheme, locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RepaintBoundary(key: boundaryKey, child: const HomeShell()),
+      )));
+      await settle();
+      for (var tab = 0; tab < 4; tab++) {
+        // Нижняя навигация реального HomeShell, не тестовая копия.
+        if (tab > 0) {
+          await tester.tapAt(Offset(size.width * (tab + .5) / 4, size.height - 44));
+          await settle();
+        }
+        final stack = tester.widget<IndexedStack>(find.byType(IndexedStack).first);
+        expect(stack.index, tab, reason: 'chapter $ch tab ${labels[tab]}');
+        expect(tester.takeException(), isNull, reason: 'chapter $ch tab ${labels[tab]}');
+        final name = 'chapter-$ch-${labels[tab]}.png';
+        final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          try {
+            final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+            await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+          } finally {
+            image.dispose();
+          }
+        });
+        names.add(name);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    expect(names.length, 24);
+    await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
+      'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
+      'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
+      'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
+      'No gameplay events were simulated or persisted.\n'
+      '${names.join('\n')}\n'));
+  }, skip: !enabled);
+}
