@@ -15,6 +15,22 @@ import 'package:putnik/data/content_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('reference map glyphs exist and decorative fauna stays off the route', () async {
+    final content = await loadGameContent();
+    final line = RouteLine.of(content, chapter: 1);
+    final decor = mapDecorations(line, 1);
+    expect(decor, isNotEmpty);
+    expect(decor.length, lessThanOrEqualTo(3));
+    expect(mapDecorations(line, 1), decor);
+    expect(mapDecorations(line, 2), isEmpty);
+    for (final (_, point) in decor) {
+      expect(line.nearest(point).$1, greaterThan(0));
+      expect(line.water.any((p) => p.contains(point)), isFalse);
+    }
+    for (final name in [...mapLayerArtwork, 'map_deer', 'map_fox', 'map_hare']) {
+      expect((await rootBundle.load('assets/art/ui/$name.webp')).lengthInBytes, greaterThan(100));
+    }
+  });
   test('scene candidates preserve the actual spirit and mood', () {
     final paths = eventArtCandidates({'creature': 'leshy', 'mood': 'angry', 'art': 'forest'});
     expect(paths.first, 'assets/art/spirits/leshy_angry.svg');

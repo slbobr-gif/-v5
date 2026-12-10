@@ -569,7 +569,13 @@ class _MapTabState extends ConsumerState<MapTab> {
     }
 
     // подписи — под значками (раньше в списке, значит ниже при рисовании)
-    return (<MapMark>[...labels, ...marks], info, nextId);
+    final decor = <MapMark>[
+      for (final (name, point) in mapDecorations(line, ch))
+        MapMark(id: 'decor:$name', at: point,
+          child: IgnorePointer(child: Opacity(opacity: .82,
+            child: _MapGlyph(name, size: name == 'map_fox' ? 14 : 11)))),
+    ];
+    return (<MapMark>[...decor, ...labels, ...marks], info, nextId);
   }
 
   // ---------------------------------------------------------------- карточка по тапу
@@ -953,12 +959,20 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-const _layerIcons = <IconData>[
-  Icons.auto_awesome,
-  Icons.cabin_outlined,
-  Icons.auto_awesome_outlined,
-  Icons.shopping_basket_outlined,
-];
+const mapLayerArtwork = <String>['map_spirit', 'map_camp', 'map_event', 'map_market'];
+
+/// Пиктограммы из исходного макета; состояния и нажатия задаются виджетами.
+class _MapGlyph extends StatelessWidget {
+  const _MapGlyph(this.name, {required this.size, this.fallback = Icons.circle_outlined});
+  final String name;
+  final double size;
+  final IconData fallback;
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/art/ui/$name.webp',
+    width: size, height: size, fit: BoxFit.contain, excludeFromSemantics: true,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (_, __, ___) => Icon(fallback, size: size, color: Palette.parchmentDim));
+}
 
 class _LayerChips extends StatelessWidget {
   const _LayerChips({required this.on, required this.labels, required this.onToggle});
@@ -977,7 +991,7 @@ class _LayerChips extends StatelessWidget {
             if (i > 0) const SizedBox(width: 5),
             Expanded(
               child: _LayerChip(
-                icon: _layerIcons[i],
+                artwork: mapLayerArtwork[i],
                 label: labels[i],
                 on: on.contains(mapLayerIds[i]),
                 onTap: () => onToggle(mapLayerIds[i]),
@@ -991,9 +1005,9 @@ class _LayerChips extends StatelessWidget {
 }
 
 class _LayerChip extends StatelessWidget {
-  const _LayerChip({required this.icon, required this.label, required this.on, required this.onTap});
+  const _LayerChip({required this.artwork, required this.label, required this.on, required this.onTap});
 
-  final IconData icon;
+  final String artwork;
   final String label;
   final bool on;
   final VoidCallback onTap;
@@ -1008,7 +1022,7 @@ class _LayerChip extends StatelessWidget {
       child: Material(
         color: on ? Palette.inkRaised : Palette.ink,
         shape: StadiumBorder(
-          side: BorderSide(color: on ? Palette.accent : Palette.inkHigh, width: on ? 1.5 : 1),
+          side: BorderSide(color: on ? Palette.chipLine : Palette.inkHigh, width: 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1022,17 +1036,18 @@ class _LayerChip extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 15, color: on ? Palette.accent : const Color(0xFF7F8B98)),
+                    Opacity(opacity: on ? 1 : .45, child: _MapGlyph(artwork, size: 19)),
                     const SizedBox(width: 4),
                     Text(
                       label,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontFamily: 'serif', fontSize: 12,
                         color: on ? Palette.parchment : Palette.parchmentDim,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
+                    if (on) ...[const SizedBox(width: 4), const Icon(Icons.check_circle, color: Palette.accent, size: 12)],
                   ],
                 ),
               ),
@@ -1069,15 +1084,15 @@ class _PlaceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(color: Palette.ink.withAlpha(215), borderRadius: BorderRadius.circular(5)),
+      decoration: BoxDecoration(color: Palette.ink.withAlpha(225), borderRadius: BorderRadius.circular(9), border: Border.all(color: Palette.chipLine, width: .6)),
       child: Text(
       text,
       maxLines: 1,
       softWrap: false,
       textScaler: TextScaler.noScaling,
       style: TextStyle(
-        fontSize: big ? 12 : 10.5,
-        fontWeight: big ? FontWeight.w700 : FontWeight.w400,
+        fontFamily: 'serif', fontSize: big ? 12 : 11,
+        fontWeight: FontWeight.w400,
         color: reached ? Palette.parchment : const Color(0xFFB5BFC9),
         shadows: _halo,
       ),
@@ -1110,11 +1125,8 @@ class _MarketBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.32),
         border: Border.all(color: selected ? Palette.accent : Palette.chipLine, width: selected ? 1.8 : 1),
       ),
-      child: Icon(
-        Icons.shopping_basket_outlined,
-        size: size * 0.66,
-        color: (lit || selected) ? Palette.accent : Palette.parchmentDim,
-      ),
+      child: Center(child: Opacity(opacity: (lit || selected) ? 1 : .55,
+        child: _MapGlyph('map_market', size: size * .86, fallback: Icons.shopping_basket_outlined))),
     );
   }
 }
@@ -1156,7 +1168,7 @@ class _SpiritMedal extends StatelessWidget {
     final known = cr != null;
     final Widget face = (cr != null && _creatureArt.contains(cr))
         ? ClipOval(child: Art('assets/art/creatures/$cr.svg', width: size, height: size, fit: BoxFit.cover))
-        : Icon(Icons.auto_awesome, size: size * 0.58, color: Palette.parchmentDim);
+        : _MapGlyph('map_spirit', size: size * .85, fallback: Icons.auto_awesome);
     return SizedBox(
       width: size + 6,
       height: size + 6,
@@ -1205,11 +1217,8 @@ class _NightBadge extends StatelessWidget {
         color: Palette.ink,
         border: Border.all(color: line, width: selected ? 1.8 : 1.2),
       ),
-      child: Icon(
-        Icons.cabin_outlined,
-        size: size * 0.72,
-        color: past ? Palette.parchment : Palette.parchmentDim,
-      ),
+      child: Center(child: Opacity(opacity: past || selected ? 1 : .68,
+        child: _MapGlyph('map_camp', size: size * .86, fallback: Icons.cabin_outlined))),
     );
   }
 }
@@ -1229,28 +1238,12 @@ class _EventBadge extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Transform.rotate(
-            angle: math.pi / 4,
-            child: Container(
-              width: size * 0.7,
-              height: size * 0.7,
-              decoration: BoxDecoration(
-                color: Palette.inkRaised,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: selected ? Palette.accent : Palette.chipLine, width: selected ? 1.6 : 1),
-              ),
-            ),
-          ),
-          Text(
-            past ? '✓' : '?',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: size * 0.48,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              color: selected ? Palette.accent : _textSoft,
-            ),
-          ),
+          Container(width: size, height: size,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Palette.ink,
+              border: Border.all(color: selected || past ? Palette.accent : Palette.chipLine)),
+            child: Center(child: _MapGlyph('map_event', size: size * .84, fallback: Icons.auto_awesome_outlined))),
+          if (past) Positioned(right: 0, bottom: 0,
+            child: Icon(Icons.check_circle, color: Palette.accent, size: size * .52)),
         ],
       ),
     );

@@ -374,6 +374,37 @@ class ChapterGeo {
   }
 }
 
+/// Декоративные миниатюры из эталона первой главы. Псевдослучайный выбор
+/// фиксирован для главы: ничего не меняется от шагов, масштаба или открытия карты.
+/// Не события, не коллекция, не интерактивные точки.
+List<(String, Offset)> mapDecorations(RouteLine line, int chapter) {
+  if (chapter != 1) return const [];
+  final w = line.content.world;
+  final bounds = line.chapterRect(w, chapter);
+  final extent = math.max(bounds.width, bounds.height);
+  if (extent <= 0) return const [];
+  final start = w.chapterStartPos(chapter), end = w.chapterEndPos(chapter);
+  final rng = math.Random(2719);
+  final result = <(String, Offset)>[];
+  for (final name in ['map_deer', 'map_fox', 'map_hare']) {
+    for (var attempt = 0; attempt < 40; attempt++) {
+      final pos = start + (end - start) * (.12 + rng.nextDouble() * .76);
+      final dir = line.dirAt(pos);
+      final normal = Offset(-dir.dy, dir.dx);
+      final side = rng.nextBool() ? 1.0 : -1.0;
+      final point = line.at(pos) + normal * (extent * (.13 + rng.nextDouble() * .10) * side);
+      if (!bounds.inflate(extent * .06).contains(point)) continue;
+      if (line.nearest(point).$1 < extent * .11) continue;
+      if (line.land.isNotEmpty && !line.land.any((p) => p.contains(point))) continue;
+      if (line.water.any((p) => p.contains(point))) continue;
+      if (result.any((other) => (other.$2 - point).distance < extent * .12)) continue;
+      result.add((name, point));
+      break;
+    }
+  }
+  return result;
+}
+
 // ---------------------------------------------------------------- значки поверх карты
 
 /// Значок или подпись поверх карты. [at] — точка в единицах карты, [shift] — сдвиг в экранных
@@ -621,8 +652,9 @@ class _ChapterPainter extends CustomPainter {
     }
 
     // Тонкая линия реального маршрута. Позади — мятная, впереди — пергаментная.
-    canvas.drawPath(geo.route, stroke(5.2 * px, Palette.ink, .85));
-    canvas.drawPath(geo.route, stroke(2.8 * px, Palette.parchment, .96));
+    canvas.drawPath(geo.route, stroke(7.5 * px, Palette.coin, .12));
+    canvas.drawPath(geo.route, stroke(4.5 * px, Palette.ink, .72));
+    canvas.drawPath(geo.route, stroke(2.2 * px, const Color(0xFFF1DEB4), .96));
     final walked = frame.walked;
     if (walked != null) {
       canvas.drawPath(walked, stroke(5.5 * px, Palette.accent, .20));
