@@ -518,6 +518,16 @@ class _PathTabState extends ConsumerState<PathTab> {
           const SizedBox(height: Gap.s),
           Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng, onTap: widget.onOpenBackpack))),
           const SizedBox(height: Gap.s),
+          if (eng.canClaimLogin(c.today)) ...[
+            Padding(padding: side, child: FilledButton.icon(
+              onPressed: () {
+                final got = c.claimLogin();
+                if (got > 0) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.loginClaimed(got))));
+              }, icon: const Icon(Icons.toll, color: Palette.coin),
+              label: Text(l.loginClaim(toI(eng.b['dailyGoals']['loginCoins']))),
+            )),
+            const SizedBox(height: Gap.s),
+          ],
           // 25.11: испытание недели
           if (ref.read(appProvider.notifier).challengeView() != null) ...[
             Padding(padding: side, child: _ChallengeCard()),
@@ -918,9 +928,8 @@ class _TodayCard extends ConsumerWidget {
     }
     final claimed = eng.s.claimed[today]?.tiers ?? const <int>[];
     final earned = earnedStepCoins(tiers, claimed);
-    final canClaim = eng.canClaimLogin(today);
     return SectionCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -955,23 +964,27 @@ class _TodayCard extends ConsumerWidget {
             const SizedBox(height: 2),
             AccentProgress(value: (todaySteps / toI(tiers.last['steps'])).clamp(0.0, 1.0).toDouble()),
             const SizedBox(height: 4),
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: tiers.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final t = tiers[i];
-                  final reached = claimed.contains(i);
-                  return SizedBox(width: 54, child: Column(children: [
-                    Icon(reached ? Icons.check_circle : Icons.radio_button_unchecked, size: 15, color: reached ? Palette.accent : Palette.parchmentDim),
-                    Text(_num.format(toI(t['steps'])), style: const TextStyle(fontSize: 10)),
-                    Text('+${toI(t['coins'])}', style: const TextStyle(fontSize: 10, color: Palette.coin)),
+            LayoutBuilder(builder: (context, box) {
+              final compact = box.maxWidth >= 326 && MediaQuery.textScalerOf(context).scale(1) <= 1.1;
+              Widget tier(int i) {
+                final t = tiers[i];
+                final reached = claimed.contains(i);
+                final target = toI(t['steps']);
+                final coins = toI(t['coins']);
+                return Semantics(label: l.nextGoal(_num.format(target), coins), selected: reached,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(reached ? Icons.check_circle : Icons.radio_button_unchecked, size: 13,
+                      color: reached ? Palette.accent : Palette.parchmentDim),
+                    Text(_num.format(target), maxLines: 1, style: TextStyle(fontSize: compact ? 8.5 : 10)),
+                    Text('+$coins', style: const TextStyle(fontSize: 9, color: Palette.coin)),
                   ]));
-                },
-              ),
-            ),
+              }
+              return compact
+                ? Row(children: [for (var i = 0; i < tiers.length; i++) Expanded(child: tier(i))])
+                : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                    for (var i = 0; i < tiers.length; i++) SizedBox(width: 54, child: tier(i)),
+                  ]));
+            }),
           ],
           if (next != null) ...[
             const SizedBox(height: Gap.s),
@@ -982,19 +995,6 @@ class _TodayCard extends ConsumerWidget {
           ] else ...[
             const SizedBox(height: Gap.s),
             Text(l.allGoalsDone, style: const TextStyle(color: Palette.accent, fontSize: 13)),
-          ],
-          if (canClaim) ...[
-            const SizedBox(height: Gap.s),
-            FilledButton.icon(
-              onPressed: () {
-                final got = c.claimLogin();
-                if (got > 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.loginClaimed(got))));
-                }
-              },
-              icon: const Icon(Icons.toll, color: Palette.coin),
-              label: Text(l.loginClaim(toI(eng.b['dailyGoals']['loginCoins']))),
-            ),
           ],
           if (m.lastSyncSources.isNotEmpty) ...[
             const SizedBox(height: Gap.s),

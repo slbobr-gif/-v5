@@ -169,9 +169,7 @@ class RouteRibbonCard extends StatelessWidget {
                       ]),
                       style: const TextStyle(fontFamily: 'serif', fontSize: 25, fontWeight: FontWeight.w700, height: 1.15),
                     ),
-                    const SizedBox(height: 6),
-                    TourAnchor(id: 'zone', child: SwatchChip(label: zoneName(l, zone), color: Palette.zone(zone))),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 3),
                     TourAnchor(
                       id: 'next',
                       child: Text(
@@ -186,7 +184,9 @@ class RouteRibbonCard extends StatelessWidget {
               AccentChipButton(label: l.tabMap, icon: Icons.map_outlined, onTap: onMap),
             ],
           ),
-          const SizedBox(height: 10),
+          Padding(padding: const EdgeInsets.only(top: 3), child: Align(alignment: Alignment.centerLeft,
+            child: TourAnchor(id: 'zone', child: SwatchChip(label: zoneName(l, zone), color: Palette.zone(zone))))),
+          const SizedBox(height: 4),
           Semantics(
             label: l.homeRouteA11y(
               ch,

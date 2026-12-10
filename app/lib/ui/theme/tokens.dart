@@ -131,7 +131,7 @@ ThemeData buildTheme() {
         foregroundColor: Palette.ink,
         disabledBackgroundColor: Palette.inkHigh,
         disabledForegroundColor: Palette.parchmentDim,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontFamily: 'sans-serif', fontSize: 15, fontWeight: FontWeight.w700),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radius)),
       ),
     ),

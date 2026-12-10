@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:putnik/app/app_controller.dart';
+import 'package:putnik/app/challenges.dart';
 import 'package:putnik/app/ui_flags.dart';
 import 'package:putnik/data/content_repository.dart';
 import 'package:putnik/data/storage.dart';
@@ -85,16 +86,29 @@ void main() {
       await tester.pumpAndSettle();
     }
     for (var ch = 1; ch <= 6; ch++) {
-      final hero = HeroState.create(w, 17 + ch, now.millisecondsSinceEpoch, today);
+      final started = now.subtract(Duration(days: ch * 5 - 1));
+      final hero = HeroState.create(w, 17 + ch, started.millisecondsSinceEpoch, dayKey(started));
       final a = w.chapterStartPos(ch), b = w.chapterEndPos(ch);
       hero.pos = a + (b - a) * (ch == 1 ? .9 : .5);
+      hero.maxPos = hero.pos;
       hero.stats['satiety'] = ch.isOdd ? 10.0 : 80.0;
       hero.stats['water'] = 100.0;
       hero.stats['warmth'] = 75.0;
       hero.daySteps[today] = 11300;
-      hero.claimed[today] = DayClaim(tiers: [0, 1, 2]);
+      hero.claimed[today] = DayClaim(tiers: [0, 1, 2], login: ch.isEven);
+      // Фикстуры завершённых встреч: настоящие идентификаторы из World, не реальное прохождение.
+      final behind = w.anchored.where((e) => e.pos >= a && e.pos < hero.pos).take(4);
+      for (final e in behind) {
+        final ev = e.event;
+        final id = '${ev['id']}';
+        hero.seen.add(id);
+        hero.journal.add(JournalEntry(now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch, 'event',
+          {'event': id, 'title': ev['title'], 'outcome': '', 'pos': e.pos}));
+      }
+      final profile = Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true);
+      profile.challenge = generateChallenge(content, hero, profile, today);
       final model = AppModel(loading: false, content: content, hero: hero,
-        profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true),
+        profile: profile,
         todaySteps: 11300, stepsStatus: const StepsStatus(sensorAvailable: true, activityPermission: true));
       final boundaryKey = GlobalKey();
       await tester.pumpWidget(ProviderScope(key: ValueKey(ch), overrides: [
@@ -137,7 +151,7 @@ void main() {
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
       'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
-      'No gameplay events were simulated or persisted.\n'
+      'Completed encounters are fixtures from real content IDs; weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
       '${names.join('\n')}\n'));
   }, skip: !enabled);
 }

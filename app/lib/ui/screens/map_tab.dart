@@ -255,7 +255,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                 zoomTick: _zoomTick,
                 zoomIn: _zoomIn,
                 focusHeroOnStart: _heroStart,
-                topInset: 72,
+                topInset: 90,
                 bottomInset: 60,
               ),
             ),
@@ -263,7 +263,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               left: 0,
               right: 0,
               top: 0,
-              height: 84,
+              height: 98,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -284,6 +284,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               child: _ChapterSwitcher(
                 kicker: kicker,
                 route: route,
+                chapterTitle: '${chapter['title']}',
                 done: doneKm,
                 total: lenKm,
                 a11y: l.mapChapterA11y(ch, route, doneKm, lenKm),
@@ -691,6 +692,7 @@ class _ChapterSwitcher extends StatelessWidget {
   const _ChapterSwitcher({
     required this.kicker,
     required this.route,
+    required this.chapterTitle,
     required this.done,
     required this.total,
     required this.a11y,
@@ -702,6 +704,7 @@ class _ChapterSwitcher extends StatelessWidget {
 
   final String kicker;
   final String route;
+  final String chapterTitle;
   final String done;
   final String total;
   final String a11y;
@@ -716,7 +719,7 @@ class _ChapterSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Container(
-      height: 56,
+      height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
         color: Colors.transparent,
@@ -747,12 +750,10 @@ class _ChapterSwitcher extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: Palette.parchmentDim, height: 1.15),
                     ),
-                    Text(
-                      route,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.25),
-                    ),
+                    Text(chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.w700, height: 1.1)),
+                    Text(route, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim, height: 1.2)),
                   ],
                 ),
               ),
@@ -846,7 +847,7 @@ class _RoundButton extends StatelessWidget {
           boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))],
         ),
         child: Material(
-          color: const Color(0xF016222F),
+          color: Palette.inkRaised,
           shape: const CircleBorder(side: BorderSide(color: Palette.inkHigh)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -961,7 +962,10 @@ class _PlaceLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(color: Palette.ink.withAlpha(215), borderRadius: BorderRadius.circular(5)),
+      child: Text(
       text,
       maxLines: 1,
       softWrap: false,
@@ -971,6 +975,7 @@ class _PlaceLabel extends StatelessWidget {
         fontWeight: big ? FontWeight.w700 : FontWeight.w400,
         color: reached ? Palette.parchment : const Color(0xFFB5BFC9),
         shadows: _halo,
+      ),
       ),
     );
   }
