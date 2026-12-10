@@ -52,6 +52,7 @@ class SpiritArt extends StatelessWidget {
 /// из референса подходит первым четырём главам, не подменяет северную тундру.
 String? sceneReferencePath(int chapter, String art, {String? placeId}) {
   if (placeId == 'novgorod') return 'assets/art/scenes/place_novgorod.webp';
+  if (placeId == 'tver') return 'assets/art/scenes/place_tver.webp';
   if (art == 'forest' && chapter >= 1 && chapter <= 4) return 'assets/art/scenes/scene_birch.webp';
   return null;
 }

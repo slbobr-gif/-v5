@@ -559,10 +559,10 @@ class _ChapterPainter extends CustomPainter {
       canvas.drawPicture(frame.shards);
       final img = terrain;
       if (img == null) return;
-      final tile = geo.step * 4.5;
+      final tile = geo.step * (geo.ch <= 2 ? 10.0 : 4.5);
       final shader = ui.ImageShader(img, TileMode.mirror, TileMode.mirror,
         Matrix4.diagonal3Values(tile / img.width, tile / img.height, 1).storage);
-      canvas.drawRect(view, Paint()..shader = shader..filterQuality = FilterQuality.medium..color = const Color(0x80FFFFFF));
+      canvas.drawRect(view, Paint()..shader = shader..filterQuality = FilterQuality.medium..color = const Color(0xD0FFFFFF));
       canvas.drawRect(view, solid(Palette.ink, .12));
     }
     canvas.drawRect(view, solid(Palette.ink));
@@ -596,7 +596,7 @@ class _ChapterPainter extends CustomPainter {
 
     // Тонкая линия реального маршрута. Позади — мятная, впереди — пергаментная.
     canvas.drawPath(geo.route, stroke(5.2 * px, Palette.ink, .85));
-    canvas.drawPath(geo.route, stroke(2.3 * px, Palette.parchment, .92));
+    canvas.drawPath(geo.route, stroke(2.8 * px, Palette.parchment, .96));
     final walked = frame.walked;
     if (walked != null) {
       canvas.drawPath(walked, stroke(5.5 * px, Palette.accent, .20));

@@ -231,11 +231,15 @@ class _MapTabState extends ConsumerState<MapTab> {
     final (marks, info, nextId) = _marks(content, hero, ch, layers, fc);
     final heroKm = _num.format((hero.pos / 1000).round());
     final allKm = _num.format((w.length / 1000).round());
+    final selectedPlace = info[_sel]?.place;
+    final focusId = selectedPlace == null ? (nextId ?? '${chapter['to']}') : '${selectedPlace['id']}';
+    final focusPlace = w.placeById[focusId] ?? const <String, dynamic>{};
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Stack(
+        child: Column(children: [
+          Expanded(child: Stack(
           children: [
             Positioned.fill(
               child: ChapterMapView(
@@ -295,20 +299,6 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             ),
             Positioned(
-              left: 10,
-              bottom: 56,
-              child: MiniRouteMap(
-                content: content,
-                viewCh: ch,
-                heroPos: hero.pos,
-                label: l.mapMiniKm(heroKm, allKm),
-                semanticsLabel: l.mapMiniA11y(heroKm, allKm),
-                onPick: (pick) {
-                  if (pick != ch) _go(w, pick, l);
-                },
-              ),
-            ),
-            Positioned(
               right: 12,
               bottom: 58,
               child: Column(
@@ -349,7 +339,7 @@ class _MapTabState extends ConsumerState<MapTab> {
             ),
             if (content.map.attribution.isNotEmpty)
               Positioned(
-                left: 92,
+                left: 12,
                 right: 66,
                 bottom: 52,
                 child: IgnorePointer(
@@ -372,7 +362,15 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             ),
           ],
-        ),
+        )),
+        Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 4), child: Column(children: [
+          MapPlaceSummary(chapter: ch, place: focusPlace, placeId: focusId,
+            onTap: () => setState(() => _sel = _sel == 'place:$focusId' ? null : 'place:$focusId')),
+          const SizedBox(height: 5),
+          MapJourneyFooter(world: w, currentChapter: ch, heroPos: hero.pos,
+            label: l.mapMiniKm(heroKm, allKm), onPick: (pick) { if (pick != ch) _go(w, pick, l); }),
+        ])),
+        ]),
       ),
     );
   }
@@ -686,6 +684,84 @@ double? _priceMult(GameContent content, String market) {
   return v is num ? v.toDouble() : null;
 }
 
+/// Карточка выбранного/следующего реального места из эталонной компоновки карты.
+class MapPlaceSummary extends StatelessWidget {
+  const MapPlaceSummary({super.key, required this.chapter, required this.place, required this.placeId, required this.onTap});
+  final int chapter;
+  final Json place;
+  final String placeId;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final path = placeId == 'tver' ? 'assets/art/scenes/place_tver.webp' : mapPlaceArtwork(placeId);
+    final desc = '${place['desc'] ?? ''}';
+    return SectionCard(onTap: onTap, padding: const EdgeInsets.all(7), child: Row(children: [
+      SizedBox(width: 112, height: 72, child: ClipRRect(borderRadius: BorderRadius.circular(9),
+        child: path == null ? ChapterArtwork(chapter: chapter, route: true, shade: false)
+          : Image.asset(path, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ChapterArtwork(chapter: chapter, route: true)))),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${place['name'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w600, height: 1.12)),
+        if (desc.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(desc, maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Palette.parchmentDim, height: 1.2)),
+        ],
+      ])),
+      const Icon(Icons.chevron_right, size: 18, color: Palette.parchment),
+    ]));
+  }
+}
+
+/// Ровно реальные главы. Сохраняет переход по главе, как прежняя мини-карта.
+class MapJourneyFooter extends StatelessWidget {
+  const MapJourneyFooter({super.key, required this.world, required this.currentChapter, required this.heroPos, required this.label, required this.onPick});
+  final World world;
+  final int currentChapter;
+  final double heroPos;
+  final String label;
+  final ValueChanged<int> onPick;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
+      Positioned.fill(child: ChapterArtwork(chapter: 6, route: true)),
+      Padding(padding: const EdgeInsets.fromLTRB(7, 5, 7, 4), child: Column(children: [
+        Row(children: [
+          Expanded(child: Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format((world.length / 1000).round()))}',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'serif', fontSize: 13, fontWeight: FontWeight.w700))),
+          Text(label, style: const TextStyle(color: Palette.parchmentDim, fontSize: 10)),
+        ]),
+        Row(children: [
+          for (final c in world.chapters)
+            Expanded(child: Builder(builder: (context) {
+              final id = toI(c['id']);
+              final a = world.chapterStartPos(id), b = world.chapterEndPos(id);
+              final fraction = b <= a ? 0.0 : ((heroPos - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+              final active = id == currentChapter;
+              return Semantics(button: true, selected: active, label: l.chapterLabel(id),
+                child: InkWell(key: ValueKey('map-chapter-$id'), onTap: () => onPick(id), child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                  child: Column(children: [
+                    Stack(alignment: Alignment.center, children: [
+                      LinearProgressIndicator(value: fraction, minHeight: 3,
+                        color: Palette.accent, backgroundColor: Palette.chipLine),
+                      Icon(active ? Icons.radio_button_checked : Icons.circle_outlined, size: 13,
+                        color: active || fraction >= 1 ? Palette.accent : Palette.parchmentDim),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(l.chapterLabel(id), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'serif', fontSize: 10, color: active ? Palette.accent : Palette.parchmentDim)),
+                  ]),
+                )));
+            })),
+        ]),
+      ])),
+    ]));
+  }
+}
+
 // ---------------------------------------------------------------- шапка-переключатель глав
 
 class _ChapterSwitcher extends StatelessWidget {
@@ -861,8 +937,8 @@ class _RoundButton extends StatelessWidget {
 }
 
 const _layerIcons = <IconData>[
-  Icons.local_fire_department_outlined,
-  Icons.nightlight_outlined,
+  Icons.auto_awesome,
+  Icons.cabin_outlined,
   Icons.auto_awesome_outlined,
   Icons.shopping_basket_outlined,
 ];
@@ -913,7 +989,7 @@ class _LayerChip extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: on ? const Color(0x213FD6CC) : const Color(0xF216222F),
+        color: on ? Palette.inkRaised : Palette.ink,
         shape: StadiumBorder(
           side: BorderSide(color: on ? Palette.accent : Palette.inkHigh, width: on ? 1.5 : 1),
         ),

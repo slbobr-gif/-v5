@@ -21,6 +21,24 @@ void main() {
     expect(paths.last, 'assets/art/scenes/forest.svg');
     expect(eventArtCandidates({'art': 'river'}), ['assets/art/scenes/river.svg']);
   });
+  testWidgets('map footer exposes exactly six existing chapters and selects one', (tester) async {
+    final content = (await tester.runAsync(loadGameContent))!;
+    var selected = 0;
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Center(child: SizedBox(width: 320, child: MapJourneyFooter(
+        world: content.world, currentChapter: 1, heroPos: 0, label: '0 / 2099',
+        onPick: (value) => selected = value,
+      )))),
+    ));
+    for (var ch = 1; ch <= 6; ch++) {
+      expect(find.byKey(ValueKey('map-chapter-$ch')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('map-chapter-6')));
+    expect(selected, 6);
+    expect(tester.takeException(), isNull);
+  });
   test('scene references match real places and supported regions', () async {
     final forest = sceneReferencePath(1, 'forest');
     final city = sceneReferencePath(2, 'town', placeId: 'novgorod');
