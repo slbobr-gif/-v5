@@ -605,12 +605,14 @@ class _ChapterPainter extends CustomPainter {
     // вода стеклом: небо с прозрачностью, свинцовая кромка
     final waterFill = linearFill(view.topCenter, view.bottomCenter, _skyGlass, Glass.stops3);
     final waterEdge = stroke(0.9 * px, const Color(0xFF577D7C), .65);
+    final bankEdge = stroke(3.2 * px, Palette.parchmentDim, .15);
     for (final p in line.water) {
+      canvas.drawPath(p, bankEdge);
       canvas.drawPath(p, waterFill);
       canvas.drawPath(p, waterEdge);
     }
     final r1 = stroke(3.8 * px, Palette.ink);
-    final r2 = stroke(2.5 * px, const Color(0xFF48767D));
+    final r2 = stroke(2.8 * px, const Color(0xFF48767D));
     final r3 = stroke(.65 * px, const Color(0xFF8DAAA7), 0.5);
     for (final p in line.rivers) {
       canvas.drawPath(p, r1);
@@ -647,7 +649,7 @@ class _ChapterPainter extends CustomPainter {
     // места главы — стеклянные кабошоны
     for (final j in jewels) {
       final r = (j.big ? 6.0 : 4.4) * px;
-      canvas.drawCircle(j.at, r + 2 * px, solid(Glass.lead));
+      canvas.drawCircle(j.at, r + 1.5 * px, solid(Palette.ink));
       final hl = j.at + Offset(-r * 0.3, -r * 0.35);
       canvas.drawCircle(j.at, r, radialFill(hl, r * 1.6, j.reached ? _turqJewel : _nightJewel, Glass.stops3));
       if (!j.reached) canvas.drawCircle(j.at, r - 0.5 * px, stroke(1.2 * px, Palette.parchmentDim, 0.7));

@@ -425,7 +425,7 @@ class _MapTabState extends ConsumerState<MapTab> {
         marks.add(MapMark(id: id, at: pt, tappable: true, child: const SizedBox(width: 1, height: 1)));
         info[id] = _Info(_K.place, at, place: p);
       }
-      if (layers.contains('markets') && p['market'] is String && at >= hero.pos - 1) {
+      if (layers.contains('markets') && p['market'] is String) {
         final id = 'market:$pid';
         marks.add(MapMark(
           id: id,
@@ -433,19 +433,27 @@ class _MapTabState extends ConsumerState<MapTab> {
           shift: -side * (virtual ? 18.0 : 24.0),
           leader: true,
           tappable: true,
-          child: _MarketBadge(lit: !virtual, selected: _sel == id),
+          child: _MarketBadge(lit: !virtual && !reached, selected: _sel == id),
         ));
-        info[id] = _Info(_K.market, at, place: p);
+        info[id] = _Info(_K.market, at, place: p, past: reached);
       }
     }
 
+    // Индекс завершённых встреч: один проход журнала вместо поиска для каждой метки.
+    final recorded = <String>{...hero.seen};
+    for (final j in hero.journal) {
+      if (j.kind == 'event' && j.data['pos'] is num && (j.data['pos'] as num) <= hero.pos) {
+        final id = j.data['event'];
+        if (id is String) recorded.add(id);
+      }
+    }
     // духи и события из авторских якорных событий
     for (final a in w.anchored) {
       if (!inCh(a.pos)) continue;
       final eid = '${a.event['id']}';
       final cr = content.eventCreature(a.event);
       final passed = a.pos < hero.pos;
-      final seen = hero.seen.contains(eid) || hero.journal.any((j) => j.kind == 'event' && j.data['event'] == eid && j.data['pos'] is num && (j.data['pos'] as num) <= hero.pos);
+      final seen = recorded.contains(eid);
       final completed = mapEncounterCompleted(eventPos: a.pos, heroPos: hero.pos, recorded: seen);
       final side = _labelSide(line, a.pos);
       if (cr != null) {
@@ -1148,7 +1156,7 @@ class _SpiritMedal extends StatelessWidget {
     final known = cr != null;
     final Widget face = (cr != null && _creatureArt.contains(cr))
         ? ClipOval(child: Art('assets/art/creatures/$cr.svg', width: size, height: size, fit: BoxFit.cover))
-        : Icon(Icons.local_fire_department_outlined, size: size * 0.55, color: const Color(0xFF8696A8));
+        : Icon(Icons.auto_awesome, size: size * 0.58, color: Palette.parchmentDim);
     return SizedBox(
       width: size + 6,
       height: size + 6,
@@ -1162,7 +1170,7 @@ class _SpiritMedal extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: known ? const Color(0xFF1D2F40) : const Color(0xFF141E2A),
+              color: known ? Palette.inkHigh : Palette.inkRaised,
               border: Border.all(
                 color: (selected || known) ? Palette.accent : _greyLine,
                 width: selected ? 2 : 1.3,
@@ -1198,8 +1206,8 @@ class _NightBadge extends StatelessWidget {
         border: Border.all(color: line, width: selected ? 1.8 : 1.2),
       ),
       child: Icon(
-        Icons.nightlight_outlined,
-        size: size * 0.62,
+        Icons.cabin_outlined,
+        size: size * 0.72,
         color: past ? Palette.parchment : Palette.parchmentDim,
       ),
     );
