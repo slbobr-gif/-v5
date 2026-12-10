@@ -14,6 +14,11 @@ String eventMood(Json ev) {
   return 'neutral';
 }
 
+/// Портретные оригиналы из ранее подготовленной акварельной серии. Только нейтральное
+/// настроение: не заменяем варианты kind/cunning/angry одной и той же картинкой.
+bool usesPaintedSpirit(Json ev) => eventMood(ev) == 'neutral' &&
+    const {'leshy', 'vodyanoy'}.contains(ev['creature']);
+
 /// Пути картинки события по порядку: `spirits/<creature>_<mood>` → `spirits/<creature>_neutral` →
 /// `creatures/<creature>` → `scenes/<art>`.
 List<String> eventArtCandidates(Json ev) {

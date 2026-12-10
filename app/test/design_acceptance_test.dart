@@ -21,6 +21,16 @@ void main() {
     expect(paths.last, 'assets/art/scenes/forest.svg');
     expect(eventArtCandidates({'art': 'river'}), ['assets/art/scenes/river.svg']);
   });
+  test('painted neutral spirits have real bundled art and do not replace moods', () async {
+    for (final id in ['leshy', 'vodyanoy']) {
+      expect(usesPaintedSpirit({'creature': id}), isTrue);
+      expect(usesPaintedSpirit({'creature': id, 'mood': 'angry'}), isFalse);
+      expect(usesPaintedSpirit({'creature': id, 'mood': 'cunning'}), isFalse);
+      expect(usesPaintedSpirit({'creature': id, 'mood': 'kind'}), isFalse);
+      expect((await rootBundle.load('assets/art/spirits/${id}_neutral.webp')).lengthInBytes, greaterThan(100));
+    }
+    expect(usesPaintedSpirit({'creature': 'domovoy'}), isFalse);
+  });
   test('daily step rewards use claimed tiers, not wallet balance', () {
     final tiers = <Map>[{'steps': 5000, 'coins': 10}, {'steps': 7500, 'coins': 2}, {'steps': 10000, 'coins': 2}];
     expect(earnedStepCoins(tiers, []), 0);

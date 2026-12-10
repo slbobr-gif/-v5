@@ -150,12 +150,14 @@ void main() {
     }
     expect(names.length, 24);
     // Реальные экраны остановок: события из контента, остальные состояния — фикстуры.
-    final spirit = w.anchored.firstWhere((e) => e.event['kind'] == 'creature');
+    final spirit = w.anchored.firstWhere((e) => e.event['id'] == 'ch1_leshy_first_forest');
+    final waterSpirit = w.anchored.firstWhere((e) => e.event['id'] == 'ch1_vodyanoy_volga');
     final ordinary = w.anchored.firstWhere((e) => e.event['kind'] != 'creature' && e.event['kind'] != 'reflection');
     final market = w.places.firstWhere((p) => p['market'] != null && p['kind'] == 'town' && w.posOf[p['id']] != null);
     final marketPos = w.posOf[market['id']]!;
     final stops = <(String, double, Json)>[
-      ('spirit', spirit.pos, {'type': 'event', 'event': spirit.event['id']}),
+      ('spirit-leshy', spirit.pos, {'type': 'event', 'event': spirit.event['id']}),
+      ('spirit-vodyanoy', waterSpirit.pos, {'type': 'event', 'event': waterSpirit.event['id']}),
       ('event', ordinary.pos, {'type': 'event', 'event': ordinary.event['id']}),
       ('market', marketPos, {'type': 'place', 'place': market['id']}),
       ('night', marketPos, {'type': 'night', 'kind': 'cool', 'gain': {'warmth': 10}, 'matches': 2, 'morning': 'quiet'}),
@@ -197,12 +199,12 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
-    expect(names.length, 30);
+    expect(names.length, 31);
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
       'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
-      'Completed encounters and 6 stop screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
+      'Completed encounters and 7 stop screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
       '${names.join('\n')}\n'));
   }, skip: !enabled);
 }

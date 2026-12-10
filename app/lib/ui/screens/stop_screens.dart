@@ -189,7 +189,7 @@ class _EventScreenState extends ConsumerState<_EventScreen> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: 220,
+              expandedHeight: usesPaintedSpirit(ev) ? 330 : 220,
               pinned: true,
               flexibleSpace: FlexibleSpaceBar(background: JourneySceneArt(
                 chapter: m.content!.world.chapterAt(m.hero!.pos), art: art, event: ev)),
@@ -518,7 +518,7 @@ class _OutcomeScreen extends ConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Gap.radius),
-              child: JourneySceneArt(chapter: m0.content!.world.chapterAt(m0.hero!.pos), art: art, event: event, height: 176),
+              child: JourneySceneArt(chapter: m0.content!.world.chapterAt(m0.hero!.pos), art: art, event: event, height: event != null && usesPaintedSpirit(event!) ? 300 : 176),
             ),
             const SizedBox(height: Gap.m),
             Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.2, color: Palette.parchment)),
