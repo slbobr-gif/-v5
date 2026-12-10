@@ -173,6 +173,36 @@ class ChapterArtwork extends StatelessWidget {
   }
 }
 
+/// Общий пейзажный заголовок сюжетных и итоговых экранов.
+class ChapterSceneBanner extends StatelessWidget {
+  const ChapterSceneBanner({super.key, required this.chapter, required this.title, this.kicker, this.subtitle});
+  final int chapter;
+  final String title;
+  final String? kicker, subtitle;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(Gap.radius),
+    child: Stack(children: [
+      Positioned.fill(child: ChapterArtwork(chapter: chapter)),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 128),
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.m),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (kicker != null) Text(kicker!, style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.15, color: Palette.parchment)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(subtitle!, style: const TextStyle(color: Palette.parchment, fontSize: 12, height: 1.3)),
+            ],
+          ]),
+        ),
+      ),
+    ]),
+  );
+}
+
 /// Заголовок экрана в духе главной: маленькая строка сверху («Глава 1») и крупное название («Выход»).
 class ScreenTitle extends StatelessWidget {
   const ScreenTitle({super.key, required this.title, this.kicker});

@@ -880,6 +880,15 @@ class _ChallengeCard extends ConsumerWidget {
 }
 
 /// «Сегодня N шагов»: полоса до следующей цели дня, монеты, бонус за вход.
+/// Сумма уже начисленных наград именно за шаги. Не остаток кошелька и не бонус за вход.
+int earnedStepCoins(List<Map> tiers, Iterable<int> claimed) {
+  var sum = 0;
+  for (final i in claimed.toSet()) {
+    if (i >= 0 && i < tiers.length) sum += toI(tiers[i]['coins']);
+  }
+  return sum;
+}
+
 class _TodayCard extends ConsumerWidget {
   const _TodayCard({required this.eng, required this.shownSteps});
   final Engine eng;
@@ -900,6 +909,8 @@ class _TodayCard extends ConsumerWidget {
         break;
       }
     }
+    final claimed = eng.s.claimed[today]?.tiers ?? const <int>[];
+    final earned = earnedStepCoins(tiers, claimed);
     final canClaim = eng.canClaimLogin(today);
     return SectionCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -919,8 +930,9 @@ class _TodayCard extends ConsumerWidget {
             ),
             const Icon(Icons.toll, color: Palette.coin, size: 18),
             const SizedBox(width: Gap.xs),
-            Text('${eng.s.coins}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            Tooltip(message: l.heroCoinsA11y(eng.s.coins), child: Text('${eng.s.coins}', style: const TextStyle(fontWeight: FontWeight.w600))),
           ]),
+          Padding(padding: const EdgeInsets.only(top: 5), child: Text(l.homeStepCoins(earned), style: const TextStyle(color: Palette.coin, fontSize: 13, fontWeight: FontWeight.w600))),
           if (tiers.isNotEmpty) ...[
             const SizedBox(height: 10),
             AccentProgress(value: (todaySteps / toI(tiers.last['steps'])).clamp(0.0, 1.0).toDouble()),
@@ -933,7 +945,7 @@ class _TodayCard extends ConsumerWidget {
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
                   final t = tiers[i];
-                  final reached = todaySteps >= toI(t['steps']);
+                  final reached = claimed.contains(i);
                   return SizedBox(width: 54, child: Column(children: [
                     Icon(reached ? Icons.check_circle : Icons.radio_button_unchecked, size: 15, color: reached ? Palette.accent : Palette.parchmentDim),
                     Text(_num.format(toI(t['steps'])), style: const TextStyle(fontSize: 10)),

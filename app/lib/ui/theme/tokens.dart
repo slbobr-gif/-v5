@@ -121,7 +121,7 @@ ThemeData buildTheme() {
       toolbarHeight: 60,
       iconTheme: IconThemeData(color: Palette.parchmentDim),
       actionsIconTheme: IconThemeData(color: Palette.parchmentDim),
-      titleTextStyle: TextStyle(color: Palette.parchment, fontSize: 20, fontWeight: FontWeight.w400),
+      titleTextStyle: TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 22, fontWeight: FontWeight.w500),
     ),
     navigationBarTheme: const NavigationBarThemeData(backgroundColor: Palette.inkRaised, indicatorColor: Palette.inkHigh),
     filledButtonTheme: FilledButtonThemeData(
@@ -157,7 +157,7 @@ ThemeData buildTheme() {
       backgroundColor: Palette.inkRaised,
       surfaceTintColor: Colors.transparent,
       shape: cardShape,
-      titleTextStyle: const TextStyle(color: Palette.parchment, fontSize: 19, fontWeight: FontWeight.w600),
+      titleTextStyle: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 21, fontWeight: FontWeight.w600),
       contentTextStyle: const TextStyle(color: Palette.parchment, fontSize: 15, height: 1.4),
     ),
     bottomSheetTheme: const BottomSheetThemeData(

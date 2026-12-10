@@ -6,10 +6,52 @@ import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/vessels.dart';
 import 'package:putnik/ui/widgets/chapter_map.dart';
 import 'package:putnik/ui/widgets/common.dart';
+import 'package:putnik/ui/screens/home.dart';
+import 'package:putnik/ui/widgets/finale_widgets.dart';
+import 'package:putnik/ui/screens/finale_flow.dart';
+import 'package:putnik/l10n/app_localizations.dart';
 import 'package:putnik/data/content_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('daily step rewards use claimed tiers, not wallet balance', () {
+    final tiers = <Map>[{'steps': 5000, 'coins': 10}, {'steps': 7500, 'coins': 2}, {'steps': 10000, 'coins': 2}];
+    expect(earnedStepCoins(tiers, []), 0);
+    expect(earnedStepCoins(tiers, [0, 1, 2]), 14);
+    expect(earnedStepCoins(tiers, [0, 0, 99, -1]), 10);
+  });
+  testWidgets('medal front and reverse use real stats, small screen', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const data = MedalData(days: 83, steps: 2798654, distKm: 2120, bestSteps: 22000,
+      events: 112, deaths: 0, questsDone: 10, questsTotal: 12, totalKm: 2099,
+      startDay: '2026-05-01', endDay: '2026-07-22');
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(), locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: MedalBody(data: data)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(MedalView), findsOneWidget);
+    expect(find.byKey(const ValueKey('front')), findsOneWidget);
+    await tester.tap(find.byType(MedalView));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('back')), findsOneWidget);
+    expect(find.text(groupInt(data.steps)), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('chapter story banner allows long titles without overflow', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (var ch = 1; ch <= 6; ch++) {
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: ListView(children: [
+        ChapterSceneBanner(chapter: ch, title: 'Chapter title with a long destination name', kicker: 'Chapter $ch',
+          subtitle: 'A long route name from one destination to the next'),
+      ]))));
+      expect(tester.takeException(), isNull);
+    }
+  });
   test('future encounters cannot be completed, even with an inconsistent record', () {
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 99, recorded: true), isFalse);
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 100, recorded: false), isFalse);
