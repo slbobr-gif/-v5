@@ -28,11 +28,36 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+  testWidgets('vital tile is interactive and uses the real maximum', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: Center(
+      child: SizedBox(width: 140, child: JourneyVitalTile(
+        kind: 'water', label: 'Вода', value: 50, max: 200, threshold: 25,
+        onTap: () => taps++,
+      )),
+    ))));
+    expect(find.text('25%'), findsOneWidget);
+    await tester.tap(find.text('25%'));
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('approved navigation pictograms and chapter one art are in asset bundle', (tester) async {
     for (final path in [
       'assets/art/ui/tab_path.webp', 'assets/art/ui/tab_map.webp',
       'assets/art/ui/tab_hero.webp', 'assets/art/ui/tab_journal.webp',
       'assets/art/scenes/chapter_1_header.webp',
+      'assets/art/items/vital_bowl.webp',
+      'assets/art/items/vital_bowl_empty.webp',
+      'assets/art/items/vital_flask.webp',
+      'assets/art/items/vital_lantern.webp',
+      'assets/art/items/bread.webp',
+      'assets/art/items/water.webp',
+      'assets/art/items/thermos.webp',
+      'assets/art/items/oatmeal.webp',
+      'assets/art/items/chocolate.webp',
+      'assets/art/items/raincoat.webp',
+      'assets/art/items/gas_stove.webp',
+      'assets/art/items/first_aid.webp',
     ]) {
       final bytes = await rootBundle.load(path);
       expect(bytes.lengthInBytes, greaterThan(100), reason: path);

@@ -58,8 +58,19 @@ class FallbackArt extends StatelessWidget {
   Widget _empty() => fallback ?? Container(width: width, height: height, color: Palette.inkHigh);
 
   Widget _build(Set<String> have) {
-    final path = AssetIndex.pick(have, candidates);
+    final paths = <String>[
+      for (final candidate in candidates) ...[
+        if (candidate.endsWith('.svg') && have.contains('${candidate.substring(0, candidate.length - 4)}.webp'))
+          '${candidate.substring(0, candidate.length - 4)}.webp',
+        candidate,
+      ],
+    ];
+    final path = AssetIndex.pick(have, paths);
     if (path == null) return _empty();
+    if (path.endsWith('.webp') || path.endsWith('.png')) {
+      return Image.asset(path, width: width, height: height, fit: fit,
+        errorBuilder: (_, __, ___) => _empty());
+    }
     return SvgPicture.asset(
       path,
       width: width,

@@ -34,6 +34,8 @@ class VesselsPanel extends StatelessWidget {
     required this.bonusAt,
     required this.bonus,
     required this.semanticsLabel,
+    this.maxStat = 100,
+    this.onTap,
   });
 
   final VesselInfo satiety;
@@ -43,17 +45,19 @@ class VesselsPanel extends StatelessWidget {
   final double bonusAt;
   final bool bonus;
   final String semanticsLabel;
+  final double maxStat;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: semanticsLabel,
       child: Row(children: [
-        Expanded(child: JourneyVitalTile(kind: 'satiety', label: satiety.label, value: satiety.value, max: 100, threshold: dangerBelow)),
+        Expanded(child: JourneyVitalTile(kind: 'satiety', label: satiety.label, value: satiety.value, max: maxStat, threshold: dangerBelow, onTap: onTap)),
         const SizedBox(width: 6),
-        Expanded(child: JourneyVitalTile(kind: 'water', label: water.label, value: water.value, max: 100, threshold: dangerBelow)),
+        Expanded(child: JourneyVitalTile(kind: 'water', label: water.label, value: water.value, max: maxStat, threshold: dangerBelow, onTap: onTap)),
         const SizedBox(width: 6),
-        Expanded(child: JourneyVitalTile(kind: 'warmth', label: warmth.label, value: warmth.value, max: 100, threshold: dangerBelow)),
+        Expanded(child: JourneyVitalTile(kind: 'warmth', label: warmth.label, value: warmth.value, max: maxStat, threshold: dangerBelow, onTap: onTap)),
       ]),
     );
   }
@@ -434,29 +438,81 @@ class VesselsPainter extends CustomPainter {
 
 /// Общая плитка показателя для «Пути» и «Рюкзака». Состояние рисуется из фактического значения.
 class JourneyVitalTile extends StatelessWidget {
-  const JourneyVitalTile({super.key, required this.kind, required this.label, required this.value, required this.max, required this.threshold});
+  const JourneyVitalTile({super.key, required this.kind, required this.label, required this.value, required this.max, required this.threshold, this.onTap});
   final String kind, label;
   final double value, max, threshold;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final level = (value / (max > 0 ? max : 100)).clamp(0.0, 1.0).toDouble();
     final danger = value < threshold;
     final color = danger ? Palette.coralLine : Palette.accent;
-    return Tooltip(
-      message: '$label ${value.round()}%',
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: cardDecoration(radius: 12, highlighted: danger),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: 54, width: 64, child: CustomPaint(painter: _JourneyVitalPainter(kind, level))),
+    final pct = '${(level * 100).round()}%';
+    final tile = Container(
+      padding: const EdgeInsets.all(6),
+      decoration: cardDecoration(radius: 12, highlighted: danger),
+      child: LayoutBuilder(builder: (context, c) {
+        final horizontal = c.maxWidth >= 120 && MediaQuery.textScalerOf(context).scale(1) <= 1.15;
+        final illustration = SizedBox(width: 50, height: 50, child: _VitalArtwork(kind: kind, level: level));
+        final labels = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-          Text('${value.round()}%', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),
+          Text(pct, style: TextStyle(fontSize: 18, fontFamily: 'serif', fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),
+        ]);
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          if (horizontal) Row(children: [illustration, const SizedBox(width: 4), Expanded(child: labels)])
+          else ...[illustration, labels],
           const SizedBox(height: 4),
           ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: level, minHeight: 5, color: color, backgroundColor: Palette.inkHigh)),
-        ]),
+        ]);
+      }),
+    );
+    return Tooltip(
+      message: '$label $pct',
+      triggerMode: onTap == null ? TooltipTriggerMode.tap : TooltipTriggerMode.longPress,
+      child: onTap == null ? tile : InkWell(
+        onTap: onTap, borderRadius: BorderRadius.circular(12), child: tile,
       ),
     );
   }
+}
+
+/// Исходная графика макетов; одинаковые ресурсы на обеих вкладках.
+class _VitalArtwork extends StatelessWidget {
+  const _VitalArtwork({required this.kind, required this.level});
+  final String kind;
+  final double level;
+  @override
+  Widget build(BuildContext context) {
+    Widget image(String name) => Image.asset('assets/art/items/$name.webp',
+      fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => CustomPaint(painter: _JourneyVitalPainter(kind, level)));
+    if (kind == 'satiety') {
+      return Stack(fit: StackFit.expand, children: [
+        image('vital_bowl_empty'),
+        if (level > 0) ClipRect(clipper: _FoodClip(level), child: image('vital_bowl')),
+      ]);
+    }
+    // Непрозрачная фляга: уровень читается по проценту и полосе.
+    if (kind == 'water') return image('vital_flask');
+    return ColorFiltered(
+      colorFilter: ColorFilter.mode(Palette.ink.withAlpha(((1 - level) * 170).round()), BlendMode.srcATop),
+      child: image('vital_lantern'),
+    );
+  }
+}
+
+class _FoodClip extends CustomClipper<Rect> {
+  const _FoodClip(this.level);
+  final double level;
+  @override
+  Rect getClip(Size size) {
+    if (level >= 1) return Offset.zero & size;
+    final t = math.sqrt(level);
+    return Rect.fromCenter(center: Offset(size.width * .5, size.height * .43),
+      width: size.width * t, height: size.height * t);
+  }
+  @override
+  bool shouldReclip(covariant _FoodClip oldClipper) => oldClipper.level != level;
 }
 
 class _JourneyVitalPainter extends CustomPainter {

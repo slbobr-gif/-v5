@@ -88,7 +88,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           index: _tab,
           children: [
             // «Карта» в ленте главы переключает на вкладку карты
-            PathTab(onOpenMap: () => _go(1)),
+            PathTab(onOpenMap: () => _go(1), onOpenBackpack: () => _go(2)),
             const MapTab(),
             const HeroTab(),
             JournalTab(newSince: _journalSince ?? flags.journalReadAt),
@@ -313,9 +313,10 @@ String dayPartName(AppLocalizations l, double phase) {
 // ---------------------------------------------------------------- вкладка «Путь»
 
 class PathTab extends ConsumerStatefulWidget {
-  const PathTab({super.key, this.onOpenMap});
+  const PathTab({super.key, this.onOpenMap, this.onOpenBackpack});
 
   final VoidCallback? onOpenMap;
+  final VoidCallback? onOpenBackpack;
 
   @override
   ConsumerState<PathTab> createState() => _PathTabState();
@@ -513,7 +514,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           const SizedBox(height: Gap.s),
           Padding(padding: side, child: _TodayCard(eng: eng, shownSteps: shownSteps)),
           const SizedBox(height: Gap.s),
-          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng))),
+          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng, onTap: widget.onOpenBackpack))),
           const SizedBox(height: Gap.s),
           // 25.11: испытание недели
           if (ref.read(appProvider.notifier).challengeView() != null) ...[
@@ -573,9 +574,10 @@ class _PaceCard extends StatelessWidget {
 
 /// Сосуды показателей + строка порогов или «Бонус включён».
 class _VesselsCard extends StatelessWidget {
-  const _VesselsCard({required this.eng});
+  const _VesselsCard({required this.eng, this.onTap});
 
   final Engine eng;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -620,6 +622,8 @@ class _VesselsCard extends StatelessWidget {
             bonusAt: bonusAt,
             bonus: inBonus,
             semanticsLabel: a11y,
+            maxStat: eng.maxStat,
+            onTap: onTap,
           ),
           const SizedBox(height: 4),
           if (inBonus)
