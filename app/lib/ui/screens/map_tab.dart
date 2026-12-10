@@ -413,7 +413,7 @@ class _MapTabState extends ConsumerState<MapTab> {
           at: pt,
           shift: side * (big ? 11.0 : 9.0),
           align: side.dx >= 0 ? Alignment.centerLeft : Alignment.centerRight,
-          child: _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big, reached: reached),
+          child: _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big, reached: reached, artwork: mapPlaceArtwork(pid)),
         ));
         final id = 'place:$pid';
         marks.add(MapMark(id: id, at: pt, tappable: true, child: const SizedBox(width: 1, height: 1)));
@@ -953,16 +953,27 @@ class _LayerChip extends StatelessWidget {
 
 // ---------------------------------------------------------------- значки слоёв
 
+/// Миниатюры только тех реальных мест, для которых есть фрагменты согласованной карты.
+String? mapPlaceArtwork(String placeId) {
+  final name = switch (placeId) {
+    'kremlin' => 'moscow',
+    'tver' || 'khimki' || 'gorodnya' || 'zavidovo' => placeId,
+    _ => null,
+  };
+  return name == null ? null : 'assets/art/scenes/map_place_$name.webp';
+}
+
 class _PlaceLabel extends StatelessWidget {
-  const _PlaceLabel({required this.text, required this.big, required this.reached});
+  const _PlaceLabel({required this.text, required this.big, required this.reached, this.artwork});
 
   final String text;
   final bool big;
   final bool reached;
+  final String? artwork;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final label = Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(color: Palette.ink.withAlpha(215), borderRadius: BorderRadius.circular(5)),
       child: Text(
@@ -978,6 +989,13 @@ class _PlaceLabel extends StatelessWidget {
       ),
       ),
     );
+    if (artwork == null) return label;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Image.asset(artwork!, width: big ? 46 : 34, height: big ? 30 : 21,
+        fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      label,
+    ]);
   }
 }
 

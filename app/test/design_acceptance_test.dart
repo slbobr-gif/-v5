@@ -82,6 +82,17 @@ void main() {
       expect(mapMarkCenters(marks, m, Offset.zero), centers);
     }
   });
+  test('map place illustrations correspond only to actual place ids', () async {
+    final content = await loadGameContent();
+    final ids = content.world.places.map((p) => p['id']).whereType<String>().toSet();
+    for (final id in ['kremlin','tver','khimki','gorodnya','zavidovo']) {
+      expect(ids.contains(id), isTrue);
+      final path = mapPlaceArtwork(id);
+      expect(path, isNotNull);
+      expect((await rootBundle.load(path!)).lengthInBytes, greaterThan(100));
+    }
+    expect(mapPlaceArtwork('unmapped_place'), isNull);
+  });
   test('map buttons respect gesture zoom boundaries', () {
     expect(mapButtonScale(1, 1, false), 1);
     expect(mapButtonScale(7, 1, true), 7);
