@@ -40,6 +40,19 @@ void main() {
       expect(mapMarkCenters(marks, m, Offset.zero), centers);
     }
   });
+  test('map buttons respect gesture zoom boundaries', () {
+    expect(mapButtonScale(1, 1, false), 1);
+    expect(mapButtonScale(7, 1, true), 7);
+    expect(mapButtonScale(2, 1, true), closeTo(2.8, .0001));
+    expect(mapButtonScale(2.8, 1, false), closeTo(2, .0001));
+  });
+  test('map terrain comes from three real assets, no event or location data', () async {
+    final paths = {for (var ch = 1; ch <= 6; ch++) mapTerrainPath(ch)};
+    expect(paths.length, 3);
+    for (final p in paths) {
+      expect((await rootBundle.load(p)).lengthInBytes, greaterThan(100));
+    }
+  });
   test('four map layers, without duplicate identifiers', () {
     expect(mapLayerIds, ['spirits', 'nights', 'events', 'markets']);
     expect(mapLayerIds.toSet().length, 4);

@@ -1472,6 +1472,8 @@
     }
   },
   "mapWholeChapter": "Вся глава",
+  "mapZoomIn": "Приблизить",
+  "mapZoomOut": "Отдалить",
   "mapLayerMarkets": "Рынки",
   "mapLayerSpirits": "Духи",
   "mapLayerNights": "Ночёвки",

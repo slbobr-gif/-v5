@@ -168,6 +168,8 @@ class _MapTabState extends ConsumerState<MapTab> {
   String? _sel;
   int _fit = 0;
   int _hero = 0;
+  int _zoomTick = 0;
+  bool _zoomIn = true;
   bool _heroStart = false;
 
   bool _playable(World w, int ch) => w.chapterById(ch)['playable'] != false;
@@ -250,6 +252,8 @@ class _MapTabState extends ConsumerState<MapTab> {
                 night: mapNight(eng, ch),
                 fitTick: _fit,
                 heroTick: _hero,
+                zoomTick: _zoomTick,
+                zoomIn: _zoomIn,
                 focusHeroOnStart: _heroStart,
                 topInset: 72,
                 bottomInset: 60,
@@ -309,6 +313,14 @@ class _MapTabState extends ConsumerState<MapTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  _RoundButton(icon: Icons.add, tooltip: l.mapZoomIn, onTap: () => setState(() {
+                    _sel = null; _zoomIn = true; _zoomTick++;
+                  })),
+                  const SizedBox(height: 8),
+                  _RoundButton(icon: Icons.remove, tooltip: l.mapZoomOut, onTap: () => setState(() {
+                    _sel = null; _zoomIn = false; _zoomTick++;
+                  })),
+                  const SizedBox(height: 8),
                   _RoundButton(
                     icon: Icons.crop_free,
                     tooltip: l.mapWholeChapter,
