@@ -449,20 +449,23 @@ class JourneyVitalTile extends StatelessWidget {
     final color = danger ? Palette.coralLine : Palette.accent;
     final pct = '${(level * 100).round()}%';
     final tile = Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? Palette.coralLine : Palette.chipLine), gradient: const RadialGradient(center: Alignment.topCenter, radius: 1.4, colors: [Palette.inkHigh, Palette.ink])),
       child: LayoutBuilder(builder: (context, c) {
         final horizontal = c.maxWidth >= 88 && MediaQuery.textScalerOf(context).scale(1) <= 1.15;
         final illustration = SizedBox(width: horizontal ? 43 : 54, height: horizontal ? 46 : 54, child: _VitalArtwork(kind: kind, level: level));
+        final meter = ClipRRect(borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(value: level, minHeight: 5, color: color, backgroundColor: Palette.inkHigh));
         final labels = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: horizontal ? 10 : 11)),
-          Text(pct, style: TextStyle(fontSize: 18, fontFamily: 'serif', fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'serif', fontSize: horizontal ? 11 : 12, height: 1.1)),
+          Text(pct, style: TextStyle(fontSize: 17, fontFamily: 'serif', height: 1.1, fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),
+          if (horizontal) ...[const SizedBox(height: 4), meter],
+        ]);
+        if (horizontal) return Row(children: [
+          illustration, const SizedBox(width: 3), Expanded(child: labels),
         ]);
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          if (horizontal) Row(children: [illustration, const SizedBox(width: 4), Expanded(child: labels)])
-          else ...[illustration, labels],
-          const SizedBox(height: 4),
-          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: level, minHeight: 5, color: color, backgroundColor: Palette.inkHigh)),
+          illustration, labels, const SizedBox(height: 4), meter,
         ]);
       }),
     );

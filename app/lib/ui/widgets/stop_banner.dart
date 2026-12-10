@@ -33,17 +33,17 @@ class JourneyStopBanner extends ConsumerWidget {
     };
     return ParchmentPanel(
       onTap: onOpen,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Row(
         children: [
           if (st['type'] == 'event') const ReferenceGlyph('event_book', size: 46)
           else Icon(icon, color: ParchmentPanel.ink, size: 32),
-          const SizedBox(width: Gap.m),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: ParchmentPanel.muted, fontSize: 11, letterSpacing: .5)),
+                Text(title, style: const TextStyle(color: ParchmentPanel.muted, fontFamily: 'serif', fontSize: 11, height: 1.1, letterSpacing: .5)),
                 const SizedBox(height: 2),
                 Text(sub, style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.w700, color: ParchmentPanel.ink)),
                 if (hero.buffer > 500)

@@ -1,6 +1,6 @@
 // Главная: вкладки «Путь», «Карта», «Герой», «Журнал» в тёмном доке снизу (v5.3).
-// «Путь» сверху вниз: шапка (глава) → витражная лента главы → темп и погода → сосуды показателей
-// → шаги сегодня → мысль дня.
+// «Путь»: пейзажная шапка, активное событие, маршрут главы и всего пути,
+// темп/погода, дневные цели, состояние, недельное испытание и утренняя мысль.
 
 import 'dart:math' as math;
 
@@ -434,6 +434,7 @@ class _PathTabState extends ConsumerState<PathTab> {
         : (daysLeft == null ? l.homePaceUnknownShort : l.homePaceDays(daysLeft));
 
     const side = EdgeInsets.symmetric(horizontal: 10);
+    const spacing = SizedBox(height: 6);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
@@ -442,6 +443,7 @@ class _PathTabState extends ConsumerState<PathTab> {
         actions: [
           IconButton(
             tooltip: l.homeRefreshSteps,
+            style: IconButton.styleFrom(backgroundColor: Palette.ink.withAlpha(205), foregroundColor: Palette.parchment),
             icon: _refreshing
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.refresh),
@@ -449,6 +451,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           ),
           IconButton(
             tooltip: l.settingsTitle,
+            style: IconButton.styleFrom(backgroundColor: Palette.ink.withAlpha(205), foregroundColor: Palette.parchment),
             icon: const Icon(Icons.settings_outlined),
             onPressed: _openSettings,
           ),
@@ -467,7 +470,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           const OverflowBanner(),
           if (stop != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, Gap.s),
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
               child: JourneyStopBanner(onOpen: _openStop),
             ),
           if (hero.finished && stop == null)
@@ -487,7 +490,7 @@ class _PathTabState extends ConsumerState<PathTab> {
               ),
             ),
           ),
-          const SizedBox(height: Gap.s),
+          spacing,
           if (hero.delayUntil > nowMs) ...[
             Padding(
               padding: side,
@@ -496,7 +499,7 @@ class _PathTabState extends ConsumerState<PathTab> {
                 text: l.delayBanner(((hero.delayUntil - nowMs) / msHour).ceil()),
               ),
             ),
-            const SizedBox(height: Gap.s),
+            spacing,
           ],
           if (hero.detour != null) ...[
             Padding(
@@ -506,7 +509,7 @@ class _PathTabState extends ConsumerState<PathTab> {
                 text: l.detourBanner((hero.detour!.remaining / 1000).toStringAsFixed(1)),
               ),
             ),
-            const SizedBox(height: Gap.s),
+            spacing,
           ],
           Padding(
             padding: side,
@@ -516,18 +519,18 @@ class _PathTabState extends ConsumerState<PathTab> {
               weather: l.homeWeatherShort(dayPartName(l, phase), weatherName(l, wx)),
             ),
           ),
-          const SizedBox(height: Gap.s),
-          Padding(padding: side, child: _TodayCard(eng: eng, shownSteps: shownSteps)),
-          const SizedBox(height: Gap.s),
-          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng, onTap: widget.onOpenBackpack))),
-          const SizedBox(height: Gap.s),
+          spacing,
+          Padding(padding: side, child: _TodayCard(key: const ValueKey('path-today'), eng: eng, shownSteps: shownSteps)),
+          spacing,
+          Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(key: const ValueKey('path-vitals'), eng: eng, onTap: widget.onOpenBackpack))),
+          spacing,
           // 25.11: испытание недели
           if (ref.read(appProvider.notifier).challengeView() != null) ...[
-            Padding(padding: side, child: _ChallengeCard()),
-            const SizedBox(height: Gap.s),
+            Padding(padding: side, child: _ChallengeCard(key: const ValueKey('path-challenge'))),
+            spacing,
           ],
-          Padding(padding: side, child: _ThoughtCard()),
-          const SizedBox(height: Gap.s),
+          Padding(padding: side, child: _ThoughtCard(key: const ValueKey('path-thought'))),
+          spacing,
           if (eng.canClaimLogin(c.today)) ...[
             Padding(padding: side, child: FilledButton.icon(
               onPressed: () {
@@ -536,7 +539,7 @@ class _PathTabState extends ConsumerState<PathTab> {
               }, icon: const Icon(Icons.toll, color: Palette.coin),
               label: Text(l.loginClaim(toI(eng.b['dailyGoals']['loginCoins']))),
             )),
-            const SizedBox(height: Gap.s),
+            spacing,
           ],
           if (AppController.testBuild && stop == null && !hero.finished)
             Padding(padding: side, child: OutlinedButton.icon(
@@ -563,6 +566,8 @@ class _PaceCard extends StatelessWidget {
       decoration: cardDecoration(radius: Gap.radiusS),
       child: Row(
         children: [
+          const Icon(Icons.calendar_month_outlined, color: Palette.parchmentDim, size: 23),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -574,8 +579,9 @@ class _PaceCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: Gap.s),
-          Icon(weatherIcon, size: 16, color: Palette.parchmentDim),
+          Container(height: 23, width: 1, color: Palette.chipLine),
+          const SizedBox(width: 8),
+          Icon(weatherIcon, size: 22, color: Palette.parchmentDim),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -593,7 +599,7 @@ class _PaceCard extends StatelessWidget {
 
 /// Сосуды показателей + строка порогов или «Бонус включён».
 class _VesselsCard extends StatelessWidget {
-  const _VesselsCard({required this.eng, this.onTap});
+  const _VesselsCard({super.key, required this.eng, this.onTap});
 
   final Engine eng;
   final VoidCallback? onTap;
@@ -775,7 +781,7 @@ class _NoteCard extends StatelessWidget {
 
 /// Испытание недели (25.11): название, примета главы, цель, прогресс, срок и награда.
 class _ChallengeCard extends ConsumerWidget {
-  const _ChallengeCard();
+  const _ChallengeCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -806,10 +812,10 @@ class _ChallengeCard extends ConsumerWidget {
       padding: const EdgeInsets.all(8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          const ReferenceGlyph('challenge_target', size: 42),
+          const ReferenceGlyph('challenge_target', size: 34),
           const SizedBox(width: 8),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.challengeKicker, style: const TextStyle(fontFamily: 'serif', fontSize: 17,
+          Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l.challengeKicker, style: const TextStyle(fontFamily: 'serif', fontSize: 16,
               fontWeight: FontWeight.w700, height: 1.1)),
             Text(title, style: const TextStyle(fontSize: 11.5, color: Palette.parchment)),
             Text(goal, style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim)),
@@ -817,7 +823,7 @@ class _ChallengeCard extends ConsumerWidget {
             AccentProgress(value: of == 0 ? 0 : n / of, color: failed ? Palette.ember : Palette.accent),
           ])),
           const SizedBox(width: 8),
-          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Flexible(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(reward, textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'serif', fontSize: 12, color: Palette.coin)),
             Text('$n / $of', style: const TextStyle(fontSize: 11, color: Palette.parchment)),
             Text(done ? l.challengeDone : (failed ? l.challengeFailed : l.challengeDaysLeft(left)),
@@ -825,7 +831,7 @@ class _ChallengeCard extends ConsumerWidget {
           ])),
         ]),
         if (flavor.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 3, left: 50),
+          Padding(padding: const EdgeInsets.only(top: 2, left: 42),
             child: Text(flavor, style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.parchmentDim, fontSize: 10.5))),
         if (done)
           FilledButton.icon(
@@ -853,8 +859,70 @@ int earnedStepCoins(List<Map> tiers, Iterable<int> claimed) {
   return sum;
 }
 
+/// Связанная шкала наград. Шаги определяют положение прогресса, а галочки —
+/// только реальные начисления. Узкий экран и крупный шрифт прокручивают шкалу.
+class StepRewardRail extends StatelessWidget {
+  const StepRewardRail({super.key, required this.tiers, required this.steps, required this.claimed});
+  final List<Map> tiers;
+  final int steps;
+  final Iterable<int> claimed;
+
+  static double progressIndex(List<Map> tiers, int steps) {
+    if (tiers.length <= 1) return 0;
+    for (var i = 1; i < tiers.length; i++) {
+      final a = toI(tiers[i - 1]['steps']), b = toI(tiers[i]['steps']);
+      if (steps <= b) return i - 1 + (b <= a ? 0.0 : ((steps - a) / (b - a)).clamp(0.0, 1.0).toDouble());
+    }
+    return (tiers.length - 1).toDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    if (tiers.isEmpty) return const SizedBox.shrink();
+    final awarded = claimed.toSet();
+    final next = tiers.indexWhere((t) => steps < toI(t['steps']));
+    return LayoutBuilder(builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final minCell = 31.0 * math.max(1.0, scale);
+      final width = math.max(box.maxWidth, minCell * tiers.length);
+      final cell = width / tiers.length;
+      final span = math.max(0.0, width - cell);
+      final walked = progressIndex(tiers, steps) * cell;
+      final rail = SizedBox(width: width, child: Stack(children: [
+        Positioned(top: 6, left: cell / 2, width: span, child: Container(height: 2, color: Palette.chipLine)),
+        if (walked > 0) Positioned(top: 6, left: cell / 2, width: walked, child: Container(height: 2, color: Palette.accent)),
+        Row(children: [
+          for (var i = 0; i < tiers.length; i++)
+            SizedBox(width: cell, child: Semantics(
+              key: ValueKey('step-tier-$i'),
+              selected: awarded.contains(i),
+              label: l.nextGoal(_num.format(toI(tiers[i]['steps'])), toI(tiers[i]['coins'])),
+              excludeSemantics: true,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 14, height: 14, decoration: BoxDecoration(
+                  color: awarded.contains(i) ? Palette.accent : Palette.inkRaised,
+                  shape: BoxShape.circle, border: Border.all(
+                    color: awarded.contains(i) ? Palette.accent : i == next ? Palette.coin : Palette.parchmentDim,
+                    width: i == next ? 1.8 : 1)),
+                  child: awarded.contains(i) ? const Icon(Icons.check, size: 11, color: Palette.ink) : null),
+                const SizedBox(height: 3),
+                Text(_num.format(toI(tiers[i]['steps'])), maxLines: 1,
+                  style: const TextStyle(fontFamily: 'serif', fontSize: 8.5, height: 1.1)),
+                Text('+${toI(tiers[i]['coins'])}', style: const TextStyle(fontFamily: 'serif', fontSize: 9.5,
+                  height: 1.1, color: Palette.coin)),
+              ]),
+            )),
+        ]),
+      ]));
+      return width > box.maxWidth + .1
+        ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: rail) : rail;
+    });
+  }
+}
+
 class _TodayCard extends ConsumerWidget {
-  const _TodayCard({required this.eng, required this.shownSteps});
+  const _TodayCard({super.key, required this.eng, required this.shownSteps});
   final Engine eng;
   final int shownSteps;
 
@@ -881,12 +949,12 @@ class _TodayCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Expanded(child: Text(l.homeTodayTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.w700))),
+            Expanded(child: Text(l.homeTodayTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 19, height: 1.1, fontWeight: FontWeight.w700))),
             if (c.manualSteps().containsKey(today))
               Flexible(child: Text(l.manualEditedMark, maxLines: 2, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)))
             else if (c.canEditSteps(today))
               Flexible(child: TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 36),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 34),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => openManualSteps(context, ref, today),
                 icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 14),
@@ -903,36 +971,15 @@ class _TodayCard extends ConsumerWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(l.homeStepCoins(earned), textAlign: TextAlign.end,
                 style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
-              Text(l.heroCoinsA11y(eng.s.coins), textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
+              // Баланс доступен в рюкзаке; в «Сегодня» показываем именно награду за шаги.
+              
               Text(next == null ? l.allGoalsDone : l.nextGoal(_num.format(toI(next['steps'])), toI(next['coins'])),
                 textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
             ])),
           ]),
           if (tiers.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            AccentProgress(value: (todaySteps / toI(tiers.last['steps'])).clamp(0.0, 1.0).toDouble()),
-            const SizedBox(height: 4),
-            LayoutBuilder(builder: (context, box) {
-              final compact = box.maxWidth >= 326 && MediaQuery.textScalerOf(context).scale(1) <= 1.1;
-              Widget tier(int i) {
-                final t = tiers[i];
-                final reached = claimed.contains(i);
-                final target = toI(t['steps']);
-                final coins = toI(t['coins']);
-                return Semantics(label: l.nextGoal(_num.format(target), coins), selected: reached,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(reached ? Icons.check_circle : Icons.radio_button_unchecked, size: 13,
-                      color: reached ? Palette.accent : Palette.parchmentDim),
-                    Text(_num.format(target), maxLines: 1, style: TextStyle(fontSize: compact ? 8.5 : 10)),
-                    Text('+$coins', style: const TextStyle(fontSize: 9, color: Palette.coin)),
-                  ]));
-              }
-              return compact
-                ? Row(children: [for (var i = 0; i < tiers.length; i++) Expanded(child: tier(i))])
-                : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-                    for (var i = 0; i < tiers.length; i++) SizedBox(width: 54, child: tier(i)),
-                  ]));
-            }),
+            const SizedBox(height: 5),
+            StepRewardRail(tiers: tiers, steps: todaySteps, claimed: claimed),
           ],
           if (m.lastSyncSources.isNotEmpty) ...[
             const SizedBox(height: Gap.s),
@@ -949,6 +996,7 @@ class _TodayCard extends ConsumerWidget {
 }
 
 class _ThoughtCard extends ConsumerWidget {
+  const _ThoughtCard({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);

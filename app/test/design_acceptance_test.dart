@@ -15,6 +15,25 @@ import 'package:putnik/data/content_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('reference daily reward rail preserves all real tiers at 390 and 320', (tester) async {
+    final content = (await tester.runAsync(loadGameContent))!;
+    final tiers = (content.world.balance['dailyGoals']['tiers'] as List).cast<Map>();
+    expect(tiers.length, 11);
+    for (final width in [390.0, 320.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 640));
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(), locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: StepRewardRail(tiers: tiers, steps: 11300, claimed: const [0,1,2]))));
+      for (var i = 0; i < tiers.length; i++) {
+        expect(find.byKey(ValueKey('step-tier-$i')), findsOneWidget);
+      }
+      expect(StepRewardRail.progressIndex(tiers, 11300), closeTo(2.52, .001));
+      expect(earnedStepCoins(tiers, const [0,1,2]), 14);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.binding.setSurfaceSize(null);
+  });
   test('reference map glyphs exist and decorative fauna stays off the route', () async {
     final content = await loadGameContent();
     final line = RouteLine.of(content, chapter: 1);

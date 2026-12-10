@@ -147,7 +147,7 @@ class RouteRibbonCard extends StatelessWidget {
 
     return Container(
       decoration: cardDecoration(),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -229,20 +229,9 @@ class RouteRibbonCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l.homeRouteWhole(_num.format(doneKm.round()), _num.format(totalKm.round())),
-                  style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim),
-                ),
-              ),
-              Text(
-                l.homeRouteRest(_num.format((totalKm - doneKm).round())),
-                style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim),
-              ),
-            ],
-          ),
+          Tooltip(message: l.homeRouteRest(_num.format((totalKm - doneKm).round())),
+            child: Text(l.homeRouteWhole(_num.format(doneKm.round()), _num.format(totalKm.round())),
+              textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', fontSize: 11, color: Palette.parchmentDim))),
         ],
       ),
     );
