@@ -634,6 +634,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       hot: hotNow,
       title: n > 1 ? l.gearPortions(name, n) : name,
       subtitle: sub,
+      subtitleLines: 2,
       right: (gains.isEmpty && hotLine == null)
           ? null
           : Column(
@@ -654,7 +655,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
         if (canHeat)
           _Pill(label: heatVerb, icon: Icons.local_fire_department_outlined, primary: true, onTap: () => _heatAndUse(id)),
         _Pill(label: verb, icon: Icons.back_hand_outlined, primary: !canHeat, onTap: () => _use(id)),
-        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, iconOnly: true, onTap: () => _confirmDrop(id, name)),
+        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, small: true, onTap: () => _confirmDrop(id, name)),
       ],
       note: _forecast(l, eng, w, id, heat, gas),
     );
@@ -699,7 +700,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
             primary: true,
             onTap: heat == 'ready' ? _heat : null,
           ),
-        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, iconOnly: true, onTap: () => _confirmDrop(id, name)),
+        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, small: true, onTap: () => _confirmDrop(id, name)),
       ],
       note: notes.join(' · '),
       noteColor: Palette.ember,
@@ -985,6 +986,27 @@ class _Tap extends StatelessWidget {
   }
 }
 
+/// Подгоняем размер названия под самое длинное слово, а не разрываем слово
+/// посередине узкой ячейки. Полное имя остаётся в семантике и описании.
+class _SlotName extends StatelessWidget {
+  const _SlotName(this.name);
+  final String name;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    const base = TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1);
+    var longest = 0.0;
+    for (final word in name.split(RegExp(r'[\s\-]+'))) {
+      final painter = TextPainter(text: TextSpan(text: word, style: base),
+        textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+      longest = math.max(longest, painter.width);
+      painter.dispose();
+    }
+    final size = longest <= 0 || !box.hasBoundedWidth ? 12.0 : (12 * box.maxWidth / longest).clamp(9.0, 12.0).toDouble();
+    return Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+      style: base.copyWith(fontSize: size));
+  });
+}
+
 class _GearCell extends StatelessWidget {
   const _GearCell({
     required this.id,
@@ -1020,8 +1042,7 @@ class _GearCell extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
           child: Column(children: [
             Expanded(child: Center(child: ItemIcon(id, size: 49, type: 'gear', dim: max > 0 && left <= 0))),
-            Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1)),
+            _SlotName(name),
             if (count.isNotEmpty) Text(count, maxLines: 1, style: const TextStyle(fontSize: 9.5, color: Palette.parchmentDim)),
           ]),
         ),
@@ -1073,8 +1094,7 @@ class _PackCell extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
               child: Column(children: [
                 Expanded(child: Center(child: ItemIcon(id, size: 49, type: type))),
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.12)),
+                _SlotName(name),
                 if (multi) Text(count, maxLines: 1, style: const TextStyle(color: Palette.parchmentDim, fontSize: 9.5)),
               ]),
             ),
@@ -1402,9 +1422,9 @@ class _ActionPanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Palette.parchment, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 14.5, fontWeight: FontWeight.w700)),
                   if (subtitle.isNotEmpty)
                     Text(subtitle,
                         maxLines: subtitleLines,

@@ -338,6 +338,7 @@ void main() {
     await tester.tap(poles);
     await settle();
     expect(find.byKey(const ValueKey<String>('gear:trekking_poles')), findsOneWidget);
+    expect(find.text(AppLocalizations.of(tester.element(find.byType(HeroTab))).overflowDrop), findsOneWidget);
     await captureInventory('inventory-selected-gear.png');
     final thermos = find.text(content.itemName('thermos')).first;
     await tester.ensureVisible(thermos);
