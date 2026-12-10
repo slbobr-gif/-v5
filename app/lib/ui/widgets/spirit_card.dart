@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../engine/world.dart';
 import 'item_icon.dart';
+import 'common.dart';
+import '../theme/tokens.dart';
 
 /// Настроение духа из поля события `mood` (neutral | kind | cunning | angry), по умолчанию neutral.
 String eventMood(Json ev) {
@@ -39,4 +41,37 @@ class SpiritArt extends StatelessWidget {
   Widget build(BuildContext context) {
     return FallbackArt(candidates: eventArtCandidates(event), height: height, width: double.infinity);
   }
+}
+
+/// Общая рамка встреч и остановок. Региональный фон не заменяет конкретного
+/// духа, его настроение или сцену: исходная иллюстрация целиком остаётся в кадре.
+class JourneySceneArt extends StatelessWidget {
+  const JourneySceneArt({super.key, required this.chapter, required this.art,
+    this.event, this.height});
+  final int chapter;
+  final String art;
+  final Json? event;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity, height: height,
+    child: Stack(fit: StackFit.expand, children: [
+      ChapterArtwork(chapter: chapter, route: true, shade: false),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: FallbackArt(
+          candidates: event == null
+            ? ['assets/art/scenes/$art.svg']
+            : eventArtCandidates(event!),
+          fit: BoxFit.contain,
+        ),
+      ),
+      const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0x70071C20), Color(0x00071C20), Color(0x00071C20), Palette.ink],
+          stops: [0, .22, .72, 1]),
+      ))),
+    ]),
+  );
 }

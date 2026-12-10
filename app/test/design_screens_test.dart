@@ -16,6 +16,8 @@ import 'package:putnik/engine/state.dart';
 import 'package:putnik/platform/steps_platform.dart';
 import 'package:putnik/l10n/app_localizations.dart';
 import 'package:putnik/ui/screens/home.dart';
+import 'package:putnik/ui/screens/stop_screens.dart';
+import 'package:putnik/engine/world.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 
 class _FixtureController extends AppController {
@@ -147,11 +149,60 @@ void main() {
       await tester.pump();
     }
     expect(names.length, 24);
+    // Реальные экраны остановок: события из контента, остальные состояния — фикстуры.
+    final spirit = w.anchored.firstWhere((e) => e.event['kind'] == 'creature');
+    final ordinary = w.anchored.firstWhere((e) => e.event['kind'] != 'creature' && e.event['kind'] != 'reflection');
+    final market = w.places.firstWhere((p) => p['market'] != null && p['kind'] == 'town' && w.posOf[p['id']] != null);
+    final marketPos = w.posOf[market['id']]!;
+    final stops = <(String, double, Json)>[
+      ('spirit', spirit.pos, {'type': 'event', 'event': spirit.event['id']}),
+      ('event', ordinary.pos, {'type': 'event', 'event': ordinary.event['id']}),
+      ('market', marketPos, {'type': 'place', 'place': market['id']}),
+      ('night', marketPos, {'type': 'night', 'kind': 'cool', 'gain': {'warmth': 10}, 'matches': 2, 'morning': 'quiet'}),
+      ('cold', marketPos, {'type': 'cold', 'matches': 3, 'want': 3, 'gain': 20}),
+      ('death', marketPos, {'type': 'death', 'place': market['id'], 'cause': 'stats', 'back': 12, 'coinsLost': 5}),
+    ];
+    for (final (label, pos, stop) in stops) {
+      final hero = HeroState.create(w, 18, now.millisecondsSinceEpoch, today);
+      hero.pos = pos;
+      hero.maxPos = pos;
+      hero.stop = stop;
+      final model = AppModel(loading: false, content: content, hero: hero,
+        profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
+      final boundaryKey = GlobalKey();
+      await tester.pumpWidget(ProviderScope(key: ValueKey(label), overrides: [
+        appProvider.overrideWith(() => _FixtureController(model, today, 1)),
+        uiFlagsProvider.overrideWith(_FixtureFlags.new),
+      ], child: MaterialApp(
+        theme: displayTheme, locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RepaintBoundary(key: boundaryKey, child: const StopScreen()),
+      )));
+      await settle();
+      expect(tester.takeException(), isNull, reason: label);
+      expect(find.byType(Scrollable), findsWidgets, reason: label);
+      final name = 'stop-$label.png';
+      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally {
+          image.dispose();
+        }
+      });
+      names.add(name);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    expect(names.length, 30);
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
       'Fonts: DejaVu Sans and Serif for test-host Cyrillic; Android system fonts may differ.\n'
-      'Completed encounters are fixtures from real content IDs; weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
+      'Completed encounters and 6 stop screens are fixtures (real event and place IDs); weekly challenge uses the existing generator; no actual playthrough or persisted state.\n'
       '${names.join('\n')}\n'));
   }, skip: !enabled);
 }

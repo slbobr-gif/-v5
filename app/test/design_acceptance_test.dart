@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:putnik/ui/screens/map_tab.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/vessels.dart';
+import 'package:putnik/ui/widgets/spirit_card.dart';
 import 'package:putnik/ui/widgets/chapter_map.dart';
 import 'package:putnik/ui/widgets/common.dart';
 import 'package:putnik/ui/screens/home.dart';
@@ -14,6 +15,12 @@ import 'package:putnik/data/content_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('scene candidates preserve the actual spirit and mood', () {
+    final paths = eventArtCandidates({'creature': 'leshy', 'mood': 'angry', 'art': 'forest'});
+    expect(paths.first, 'assets/art/spirits/leshy_angry.svg');
+    expect(paths.last, 'assets/art/scenes/forest.svg');
+    expect(eventArtCandidates({'art': 'river'}), ['assets/art/scenes/river.svg']);
+  });
   test('daily step rewards use claimed tiers, not wallet balance', () {
     final tiers = <Map>[{'steps': 5000, 'coins': 10}, {'steps': 7500, 'coins': 2}, {'steps': 10000, 'coins': 2}];
     expect(earnedStepCoins(tiers, []), 0);
