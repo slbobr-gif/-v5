@@ -244,7 +244,7 @@ class RouteRibbonCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Text('${l.statsFrom} → ${l.statsTo} · ${_num.format(totalKm.round())} км',
+          Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format(totalKm.round()))}',
             textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 12)),
           const SizedBox(height: 5),
           SizedBox(

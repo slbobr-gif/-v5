@@ -9,6 +9,7 @@ import 'package:putnik/ui/widgets/common.dart';
 import 'package:putnik/data/content_repository.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('future encounters cannot be completed, even with an inconsistent record', () {
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 99, recorded: true), isFalse);
     expect(mapEncounterCompleted(eventPos: 100, heroPos: 100, recorded: false), isFalse);
@@ -68,7 +69,7 @@ void main() {
     expect(taps, 1);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('all six real chapters have separate header and route art', (tester) async {
+  test('all six real chapters have separate header and route art', () async {
     final content = await loadGameContent();
     final ids = content.world.chapters.map((c) => c['id']).toList();
     expect(ids, [1, 2, 3, 4, 5, 6]);
