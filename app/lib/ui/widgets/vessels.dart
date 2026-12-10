@@ -453,7 +453,7 @@ class JourneyVitalTile extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? Palette.coralLine : Palette.chipLine), gradient: const RadialGradient(center: Alignment.topCenter, radius: 1.4, colors: [Palette.inkHigh, Palette.ink])),
       child: LayoutBuilder(builder: (context, c) {
         final horizontal = c.maxWidth >= 88 && MediaQuery.textScalerOf(context).scale(1) <= 1.15;
-        final illustration = SizedBox(width: horizontal ? 39 : 50, height: horizontal ? 44 : 50, child: _VitalArtwork(kind: kind, level: level));
+        final illustration = SizedBox(width: horizontal ? 43 : 54, height: horizontal ? 46 : 54, child: _VitalArtwork(kind: kind, level: level));
         final labels = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: horizontal ? 10 : 11)),
           Text(pct, style: TextStyle(fontSize: 18, fontFamily: 'serif', fontWeight: FontWeight.w700, color: danger ? color : Palette.parchment)),

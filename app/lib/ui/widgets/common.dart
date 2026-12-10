@@ -197,13 +197,13 @@ class ChapterArtwork extends StatelessWidget {
       if (shade && !route)
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.centerLeft, end: Alignment.centerRight,
-          colors: [Color(0xB3071C20), Color(0x44071C20), Color(0x10071C20)],
+          colors: [Color(0x99071C20), Color(0x33071C20), Color(0x00071C20)],
         ))),
       DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,
         colors: route
           ? const [Color(0x00071C20), Color(0x22071C20), Palette.ink]
-          : const [Color(0x20071C20), Color(0x00071C20), Color(0xE6071C20)],
+          : const [Color(0x10071C20), Color(0x00071C20), Color(0xA6071C20)],
         stops: route ? const [0, .28, .75] : const [0, .55, 1],
       ))),
     ]);

@@ -233,16 +233,18 @@ class _DockTab extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
             decoration: BoxDecoration(
               gradient: active ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Palette.accentDeep, Palette.inkRaised]) : null,
-              color: active ? null : Palette.ink,
+              color: active ? null : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: active ? Palette.accent : Palette.inkHigh),
+              border: Border.all(color: active ? Palette.accent : Colors.transparent),
               boxShadow: active ? [BoxShadow(color: Palette.accent.withAlpha(30), blurRadius: 8)] : null,
             ),
             child: Stack(
+              alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
                 Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     glyph,
                     const SizedBox(height: 3),
@@ -431,7 +433,7 @@ class _PathTabState extends ConsumerState<PathTab> {
         ? l.finishedShort
         : (daysLeft == null ? l.homePaceUnknownShort : l.homePaceDays(daysLeft));
 
-    const side = EdgeInsets.symmetric(horizontal: 12);
+    const side = EdgeInsets.symmetric(horizontal: 10);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
@@ -519,6 +521,13 @@ class _PathTabState extends ConsumerState<PathTab> {
           const SizedBox(height: Gap.s),
           Padding(padding: side, child: TourAnchor(id: 'stats', child: _VesselsCard(eng: eng, onTap: widget.onOpenBackpack))),
           const SizedBox(height: Gap.s),
+          // 25.11: испытание недели
+          if (ref.read(appProvider.notifier).challengeView() != null) ...[
+            Padding(padding: side, child: _ChallengeCard()),
+            const SizedBox(height: Gap.s),
+          ],
+          Padding(padding: side, child: _ThoughtCard()),
+          const SizedBox(height: Gap.s),
           if (eng.canClaimLogin(c.today)) ...[
             Padding(padding: side, child: FilledButton.icon(
               onPressed: () {
@@ -529,12 +538,6 @@ class _PathTabState extends ConsumerState<PathTab> {
             )),
             const SizedBox(height: Gap.s),
           ],
-          // 25.11: испытание недели
-          if (ref.read(appProvider.notifier).challengeView() != null) ...[
-            Padding(padding: side, child: _ChallengeCard()),
-            const SizedBox(height: Gap.s),
-          ],
-          Padding(padding: side, child: _ThoughtCard()),
           if (AppController.testBuild && stop == null && !hero.finished)
             Padding(padding: side, child: OutlinedButton.icon(
               onPressed: () => c.debugSkipToNext(), icon: const Icon(Icons.fast_forward), label: Text(l.debugSkipNext))),
@@ -556,7 +559,7 @@ class _PaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: cardDecoration(radius: Gap.radiusS),
       child: Row(
         children: [
@@ -567,7 +570,7 @@ class _PaceCard extends StatelessWidget {
               children: [
                 Text(l.homePaceLabel, style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim, height: 1.1)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.25)),
+                Text(value, style: const TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, height: 1.15)),
               ],
             ),
           ),
@@ -613,12 +616,12 @@ class _VesselsCard extends StatelessWidget {
       l.vesselA11y(l.statWarmth, warm.round(), maxStat),
     ].join('. ');
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      padding: const EdgeInsets.fromLTRB(7, 5, 7, 5),
       decoration: cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.homeVitalsTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 16, color: Palette.parchment)),
+          Text(l.homeVitalsTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 17, color: Palette.parchment)),
           const SizedBox(height: 4),
           VesselsPanel(
             satiety: VesselInfo(
@@ -800,32 +803,31 @@ class _ChallengeCard extends ConsumerWidget {
         ? l.challengeRewardCoins(toI(ch['coins']))
         : l.challengeReward(toI(ch['coins']), m.content!.itemName(item));
     return SectionCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.all(8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const ReferenceGlyph('challenge_target', size: 32),
-          const SizedBox(width: Gap.s),
-          Expanded(
-            child: Text(l.challengeKicker.toUpperCase(),
-                style: const TextStyle(color: Palette.coin, fontSize: 12, letterSpacing: 1.2)),
-          ),
-          Text(done ? l.challengeDone : (failed ? l.challengeFailed : l.challengeDaysLeft(left)),
-              style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          const ReferenceGlyph('challenge_target', size: 42),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l.challengeKicker, style: const TextStyle(fontFamily: 'serif', fontSize: 17,
+              fontWeight: FontWeight.w700, height: 1.1)),
+            Text(title, style: const TextStyle(fontSize: 11.5, color: Palette.parchment)),
+            Text(goal, style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim)),
+            const SizedBox(height: 4),
+            AccentProgress(value: of == 0 ? 0 : n / of, color: failed ? Palette.ember : Palette.accent),
+          ])),
+          const SizedBox(width: 8),
+          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(reward, textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'serif', fontSize: 12, color: Palette.coin)),
+            Text('$n / $of', style: const TextStyle(fontSize: 11, color: Palette.parchment)),
+            Text(done ? l.challengeDone : (failed ? l.challengeFailed : l.challengeDaysLeft(left)),
+              textAlign: TextAlign.end, style: const TextStyle(color: Palette.parchmentDim, fontSize: 10)),
+          ])),
         ]),
-        const SizedBox(height: 6),
-        Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700)),
-        if (flavor.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(flavor, style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.accent, fontSize: 13)),
-        ],
-        const SizedBox(height: Gap.s),
-        Text(goal, style: const TextStyle(fontSize: 14)),
-        const SizedBox(height: Gap.s),
-        AccentProgress(value: of == 0 ? 0 : n / of, color: failed ? Palette.ember : Palette.coin),
-        const SizedBox(height: 4),
-        Text('$n / $of · $reward', style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
-        if (done) ...[
-          const SizedBox(height: Gap.s),
+        if (flavor.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 3, left: 50),
+            child: Text(flavor, style: const TextStyle(fontStyle: FontStyle.italic, color: Palette.parchmentDim, fontSize: 10.5))),
+        if (done)
           FilledButton.icon(
             onPressed: () async {
               await c.claimChallenge();
@@ -836,7 +838,6 @@ class _ChallengeCard extends ConsumerWidget {
             icon: const Icon(Icons.card_giftcard),
             label: Text(l.challengeClaim),
           ),
-        ],
       ]),
     );
   }
@@ -885,7 +886,7 @@ class _TodayCard extends ConsumerWidget {
               Flexible(child: Text(l.manualEditedMark, maxLines: 2, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)))
             else if (c.canEditSteps(today))
               Flexible(child: TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 44),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => openManualSteps(context, ref, today),
                 icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 14),
@@ -903,6 +904,8 @@ class _TodayCard extends ConsumerWidget {
               Text(l.homeStepCoins(earned), textAlign: TextAlign.end,
                 style: const TextStyle(color: Palette.coin, fontSize: 12, fontWeight: FontWeight.w600)),
               Text(l.heroCoinsA11y(eng.s.coins), textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
+              Text(next == null ? l.allGoalsDone : l.nextGoal(_num.format(toI(next['steps'])), toI(next['coins'])),
+                textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
             ])),
           ]),
           if (tiers.isNotEmpty) ...[
@@ -931,16 +934,6 @@ class _TodayCard extends ConsumerWidget {
                   ]));
             }),
           ],
-          if (next != null) ...[
-            const SizedBox(height: Gap.s),
-            Text(
-              l.nextGoal(_num.format(toI(next['steps'])), toI(next['coins'])),
-              style: const TextStyle(fontSize: 13, color: Palette.parchmentDim),
-            ),
-          ] else ...[
-            const SizedBox(height: Gap.s),
-            Text(l.allGoalsDone, style: const TextStyle(color: Palette.accent, fontSize: 13)),
-          ],
           if (m.lastSyncSources.isNotEmpty) ...[
             const SizedBox(height: Gap.s),
             Text(
@@ -964,33 +957,39 @@ class _ThoughtCard extends ConsumerWidget {
     final day = c.journeyDay();
     final t = c.content.thoughtForDay(day);
     final seen = c.thoughtSeenToday();
-    return SectionCard(
-      highlighted: !seen,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ThoughtScreen(day: day))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            const ReferenceGlyph('thought_feather', size: 32),
-            const SizedBox(width: Gap.s),
-            // Flexible: при крупном шрифте заголовок переносится, а не переполняет строку.
-            Flexible(
-              child: Text(l.thoughtCardTitle, style: TextStyle(fontFamily: 'serif', fontSize: 17, fontWeight: FontWeight.w700, color: seen ? Palette.parchmentDim : Palette.parchment)),
-            ),
-          ]),
-          const SizedBox(height: Gap.s),
-          if (c.thoughtLocked(day)) ...[
-            Row(children: [
-              const Icon(Icons.lock_outline, color: Palette.parchmentDim, size: 16),
-              const SizedBox(width: Gap.xs),
-              Expanded(child: Text(l.thoughtLockedTitle(c.thoughtNumber(day)), style: const TextStyle(height: 1.4))),
-            ]),
-          ] else ...[
-            Text('«${t.quote}»', style: const TextStyle(fontFamily: 'serif', fontStyle: FontStyle.italic, height: 1.35)),
-            const SizedBox(height: Gap.xs),
-            Text('— ${t.author}', style: const TextStyle(color: Palette.parchmentDim, fontSize: 13)),
-          ],
-        ],
+    final model = ref.read(appProvider);
+    final chapter = c.content.world.chapterAt(model.hero?.pos ?? 0);
+    return Material(
+      color: Palette.inkRaised,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radius),
+        side: BorderSide(color: seen ? Palette.inkHigh : Palette.accent)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ThoughtScreen(day: day))),
+        child: Stack(children: [
+          Positioned.fill(child: ChapterArtwork(chapter: chapter, route: true)),
+          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            colors: [Color(0xE6071C20), Color(0xB3071C20), Color(0x88071C20)])))),
+          Padding(padding: const EdgeInsets.all(8), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            const ReferenceGlyph('thought_feather', size: 40),
+            const SizedBox(width: 8),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.thoughtCardTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 17,
+                color: Palette.parchment, fontWeight: FontWeight.w700, height: 1.1)),
+              if (c.thoughtLocked(day))
+                Row(children: [
+                  const Icon(Icons.lock_outline, color: Palette.parchmentDim, size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(l.thoughtLockedTitle(c.thoughtNumber(day)), style: const TextStyle(fontSize: 12))),
+                ])
+              else ...[
+                Text('«${t.quote}»', style: const TextStyle(fontFamily: 'serif', fontSize: 13, fontStyle: FontStyle.italic, height: 1.25)),
+                Align(alignment: Alignment.centerRight, child: Text('— ${t.author}',
+                  style: const TextStyle(fontFamily: 'serif', color: Palette.parchmentDim, fontSize: 11.5))),
+              ],
+            ])),
+          ])),
+        ]),
       ),
     );
   }

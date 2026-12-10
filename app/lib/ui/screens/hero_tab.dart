@@ -188,7 +188,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
     if (p != null) {
       if (p.gift && heldItemIds(hero).contains(p.id)) return p;
       if (p.gear && hero.gear.contains(p.id)) return p;
-      if (!p.gear && units.contains(p.id)) {
+      if (!p.gear && !p.gift && units.contains(p.id)) {
         final i = (p.index < units.length && units[p.index] == p.id) ? p.index : units.indexOf(p.id);
         return _Pick(p.id, index: i);
       }
@@ -519,7 +519,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
   Widget _packCell(AppLocalizations l, Engine eng, World w, String Function(String) nameOf, List<String> units, int idx,
       int packSlots, bool hot, _Pick? pick) {
     if (idx >= units.length) {
-      return idx < packSlots ? _EmptyCell(height: 92, label: l.heroSlotFree) : const SizedBox(height: 92);
+      return idx < packSlots ? _EmptyCell(height: 92, label: l.heroSlotFree) : const SizedBox.shrink();
     }
     final id = units[idx];
     final p = w.portionsOf(id);
@@ -940,8 +940,8 @@ class _GlassCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
+    return LayoutBuilder(builder: (context, box) => Container(
+      height: box.hasBoundedWidth ? box.maxWidth.clamp(76.0, 104.0).toDouble() : height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Palette.lead, width: 1.5),
@@ -961,7 +961,7 @@ class _GlassCell extends StatelessWidget {
         ),
         child: child,
       ),
-    );
+    ));
   }
 }
 
@@ -1098,8 +1098,8 @@ class _EmptyCell extends StatelessWidget {
       excludeSemantics: true,
       child: CustomPaint(
         painter: const _DashedRRectPainter(),
-        child: SizedBox(
-          height: height,
+        child: LayoutBuilder(builder: (context, box) => SizedBox(
+          height: box.hasBoundedWidth ? box.maxWidth.clamp(76.0, 104.0).toDouble() : height,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1110,7 +1110,7 @@ class _EmptyCell extends StatelessWidget {
                   style: const TextStyle(color: _emptyText, fontSize: 9.5, height: 1.1)),
             ],
           ),
-        ),
+        )),
       ),
     );
   }

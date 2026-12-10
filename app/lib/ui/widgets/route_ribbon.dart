@@ -173,8 +173,8 @@ class RouteRibbonCard extends StatelessWidget {
                     TourAnchor(
                       id: 'next',
                       child: Text(
-                        l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm))),
-                        style: const TextStyle(fontSize: 13, color: Palette.parchmentDim),
+                        '${l.homeRouteNextIn(nextName, ribbonKm(math.max(0.0, nextKm)))} · ${zoneName(l, zone)}',
+                        style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim),
                       ),
                     ),
                   ],
@@ -184,8 +184,7 @@ class RouteRibbonCard extends StatelessWidget {
               AccentChipButton(label: l.tabMap, icon: Icons.map_outlined, onTap: onMap),
             ],
           ),
-          Padding(padding: const EdgeInsets.only(top: 1), child: Align(alignment: Alignment.centerLeft,
-            child: TourAnchor(id: 'zone', child: Text(zoneName(l, zone), style: const TextStyle(color: Palette.parchmentDim, fontSize: 10.5))))),
+          TourAnchor(id: 'zone', child: Tooltip(message: zoneName(l, zone), child: const SizedBox(height: 1))),
           const SizedBox(height: 4),
           Semantics(
             label: l.homeRouteA11y(
@@ -196,7 +195,7 @@ class RouteRibbonCard extends StatelessWidget {
             ),
             child: ExcludeSemantics(
               child: SizedBox(
-                height: 74,
+                height: 70,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(fit: StackFit.expand, children: [
@@ -207,7 +206,7 @@ class RouteRibbonCard extends StatelessWidget {
                     data: data,
                     hero: hero,
                     prevName: (prev != null && prev.pos > data.start + 1) ? prev.name : null,
-                    startName: data.places.isNotEmpty ? data.places.first.name : fromName,
+                    startName: ch == 1 ? l.statsFrom : (data.places.isNotEmpty ? data.places.first.name : fromName),
                     endName: toName,
                     endKmLabel: l.homeNextKm(ribbonKm(kmToEnd)),
                   ),
@@ -220,7 +219,7 @@ class RouteRibbonCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format(totalKm.round()))}',
             textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Palette.parchment, fontSize: 12)),
-          const SizedBox(height: 5),
+          const SizedBox(height: 2),
           SizedBox(
             height: 14,
             child: CustomPaint(
@@ -228,7 +227,7 @@ class RouteRibbonCard extends StatelessWidget {
               painter: _WholePainter(bounds: chapterBounds, length: w.length, hero: heroPos),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Row(
             children: [
               Expanded(
@@ -328,7 +327,7 @@ class _RibbonPainter extends CustomPainter {
     final left = 5.0;
     final right = math.max(left, wd - 5);
     double safeX(double x) => x.clamp(left, right).toDouble();
-    const y = 43.0;
+    const y = 39.0;
     final h = safeX(hx);
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(4, Palette.ink, .9));
     canvas.drawLine(Offset(left, y), Offset(right, y), stroke(1.7, Palette.parchmentDim, .8));
@@ -355,9 +354,9 @@ class _RibbonPainter extends CustomPainter {
     bool free(Rect r) => !taken.any((t) => t.inflate(3).overlaps(r));
     void label(String text, double x, TextStyle st, TextAlign al) {
       if (text.isEmpty) return;
-      final r = paintLabel(canvas, text, x, 67, st, align: al, dryRun: true, minX: 0, maxX: wd);
+      final r = paintLabel(canvas, text, x, 60, st, align: al, dryRun: true, minX: 0, maxX: wd);
       if (!free(r)) return;
-      paintLabel(canvas, text, x, 67, st, align: al, minX: 0, maxX: wd);
+      paintLabel(canvas, text, x, 60, st, align: al, minX: 0, maxX: wd);
       taken.add(r);
     }
 
