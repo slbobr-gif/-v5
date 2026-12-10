@@ -993,17 +993,48 @@ class _SlotName extends StatelessWidget {
   final String name;
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-    const base = TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1);
-    var longest = 0.0;
-    for (final word in name.split(RegExp(r'[\s\-]+'))) {
-      final painter = TextPainter(text: TextSpan(text: word, style: base),
-        textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
-      longest = math.max(longest, painter.width);
+    final base = DefaultTextStyle.of(context).style.merge(
+      const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1));
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    double widthOf(String line, double size) {
+      final painter = TextPainter(text: TextSpan(text: line, style: base.copyWith(fontSize: size)),
+        textDirection: direction, textScaler: scaler, maxLines: 1)..layout();
+      final width = painter.width;
       painter.dispose();
+      return width;
     }
-    final size = longest <= 0 || !box.hasBoundedWidth ? 12.0 : (12 * box.maxWidth / longest).clamp(9.0, 12.0).toDouble();
-    return Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-      style: base.copyWith(fontSize: size));
+
+    var label = name;
+    var lines = <String>[name];
+    var size = 12.0;
+    if (box.hasBoundedWidth) {
+      final available = math.max(0.0, box.maxWidth - 1.0);
+      if (widthOf(name, size) > available) {
+        // Choose a real word boundary (or an existing hyphen), never split a word.
+        var best = widthOf(name, size);
+        for (final boundary in RegExp(r'[\s-]+').allMatches(name)) {
+          final cut = boundary.group(0)!.contains('-') ? boundary.end : boundary.start;
+          final first = name.substring(0, cut).trimRight();
+          final second = name.substring(boundary.end).trimLeft();
+          if (first.isEmpty || second.isEmpty) continue;
+          final candidate = math.max(widthOf(first, size), widthOf(second, size));
+          if (candidate < best) {
+            best = candidate;
+            lines = [first, second];
+          }
+        }
+        // Measure with the actual scaler and inherited style. If space is still
+        // insufficient at the readable minimum, ellipsize rather than break letters.
+        while (size > 9.0 && lines.any((line) => widthOf(line, size) > available)) {
+          size = math.max(9.0, size - 0.25);
+        }
+        label = lines.join('\n');
+      }
+    }
+    return Text(label, key: ValueKey<String>('slot-name:$name'), semanticsLabel: name,
+      maxLines: 2, softWrap: false, overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center, style: base.copyWith(fontSize: size));
   });
 }
 

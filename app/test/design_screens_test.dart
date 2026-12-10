@@ -338,14 +338,19 @@ void main() {
       names.add(name);
     }
     await captureInventory('inventory-full.png');
-    final poles = find.text(content.itemName('trekking_poles')).first;
+    final polesName = content.itemName('trekking_poles');
+    final poles = find.byKey(ValueKey<String>('slot-name:$polesName')).first;
+    final polesLabel = tester.widget<Text>(poles);
+    expect(polesLabel.data!.replaceAll('\n', ' '), polesName);
+    expect(polesLabel.softWrap, isFalse);
+    expect(polesLabel.semanticsLabel, polesName);
     await tester.ensureVisible(poles);
     await tester.tap(poles);
     await settle();
     expect(find.byKey(const ValueKey<String>('gear:trekking_poles')), findsOneWidget);
     expect(find.text(AppLocalizations.of(tester.element(find.byType(HeroTab))).overflowDrop), findsOneWidget);
     await captureInventory('inventory-selected-gear.png');
-    final thermos = find.text(content.itemName('thermos')).first;
+    final thermos = find.byKey(ValueKey<String>("slot-name:${content.itemName('thermos')}")).first;
     await tester.ensureVisible(thermos);
     await tester.tap(thermos);
     await settle();
