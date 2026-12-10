@@ -21,6 +21,24 @@ void main() {
     expect(paths.last, 'assets/art/scenes/forest.svg');
     expect(eventArtCandidates({'art': 'river'}), ['assets/art/scenes/river.svg']);
   });
+  test('illustrated chapter orientation preserves real distances and ordered positions', () async {
+    final content = await loadGameContent();
+    final w = content.world;
+    final raw = RouteLine.of(content);
+    for (var ch = 1; ch <= 6; ch++) {
+      final line = RouteLine.of(content, chapter: ch);
+      final a = w.chapterStartPos(ch), b = w.chapterEndPos(ch);
+      final original = raw.at(b) - raw.at(a);
+      final displayed = line.at(b) - line.at(a);
+      expect(displayed.dx, greaterThan(0));
+      expect(displayed.dy, lessThan(0));
+      expect(displayed.distance, closeTo(original.distance, .00001));
+      expect(line.pos, raw.pos);
+      for (final p in [a, (a + b) / 2, b]) {
+        expect((line.at(p) - line.at(a)).distance, closeTo((raw.at(p) - raw.at(a)).distance, .00001));
+      }
+    }
+  });
   testWidgets('map footer exposes exactly six existing chapters and selects one', (tester) async {
     final content = (await tester.runAsync(loadGameContent))!;
     var selected = 0;

@@ -46,13 +46,33 @@ class RouteLine {
   final Map<int, Rect> _chapterRects = <int, Rect>{};
 
   static RouteLine? _cache;
+  static final _chapterViews = <int, RouteLine>{};
 
-  static RouteLine of(GameContent c) {
-    final hit = _cache;
-    if (hit != null && identical(hit.content, c)) return hit;
-    final made = _build(c);
-    _cache = made;
-    return made;
+  /// География остаётся исходной. Поворот применяется только к виду главы,
+  /// как к иллюстрированной схеме: начало снизу слева, конец сверху справа.
+  /// Вода, суша, маршрут, значки и hit-test используют одну матрицу.
+  static RouteLine of(GameContent c, {int? chapter}) {
+    if (_cache == null || !identical(_cache!.content, c)) {
+      _cache = _build(c);
+      _chapterViews.clear();
+    }
+    final raw = _cache!;
+    return chapter == null ? raw : _chapterViews.putIfAbsent(chapter, () => raw._oriented(chapter));
+  }
+
+  RouteLine _oriented(int chapter) {
+    final w = content.world;
+    final delta = at(w.chapterEndPos(chapter)) - at(w.chapterStartPos(chapter));
+    if (delta.distance < 1e-6) return this;
+    final angle = -math.pi * 58 / 180 - math.atan2(delta.dy, delta.dx);
+    final matrix = Matrix4.rotationZ(angle);
+    final points = [for (final pt in pts) MatrixUtils.transformPoint(matrix, pt)];
+    var b = Rect.fromPoints(points.first, points.first);
+    for (final o in points) {
+      b = b.expandToInclude(Rect.fromPoints(o, o));
+    }
+    List<Path> rotate(List<Path> paths) => [for (final p in paths) p.transform(matrix.storage)];
+    return RouteLine._(content, proj, pos, points, rotate(water), rotate(land), rotate(rivers), b);
   }
 
   static Path _poly(MapProjection proj, List<List<double>> src, bool close) {
@@ -233,7 +253,7 @@ class ChapterGeo {
 
   static ChapterGeo _build(GameContent c, int ch) {
     final w = c.world;
-    final line = RouteLine.of(c);
+    final line = RouteLine.of(c, chapter: ch);
     final start = w.chapterStartPos(ch);
     final end = w.chapterEndPos(ch);
     final bounds = line.chapterRect(w, ch);
@@ -455,9 +475,13 @@ class _MarksFlow extends FlowDelegate {
       final mk = marks[i];
       final p = centers[mk.id]!;
       final sz = context.getChildSize(i) ?? Size.zero;
-      final x = p.dx - (mk.align.x + 1) / 2 * sz.width;
+      var x = p.dx - (mk.align.x + 1) / 2 * sz.width;
       final y = p.dy - (mk.align.y + 1) / 2 * sz.height;
-      // за краем экрана не рисуем
+      // Только подписи видимых мест не должны обрезаться у боковой границы.
+      // Точки и нажатия остаются там же; за экраном подписи не притягиваем.
+      if (mk.id.startsWith('lbl:') && p.dx >= 0 && p.dx <= vp.width && sz.width < vp.width - 8) {
+        x = x.clamp(4.0, vp.width - sz.width - 4).toDouble();
+      }
       if (x > vp.width || y > vp.height || x + sz.width < 0 || y + sz.height < 0) continue;
       context.paintChild(i, transform: Matrix4.translationValues(x, y, 0));
     }
@@ -756,13 +780,13 @@ class _ChapterMapViewState extends State<ChapterMapView> {
     super.dispose();
   }
 
-  RouteLine get _line => RouteLine.of(widget.content);
+  RouteLine get _line => RouteLine.of(widget.content, chapter: widget.ch);
   ChapterGeo get _geo => ChapterGeo.of(widget.content, widget.ch);
 
   _View _viewFor(Size vp) {
     final b = _geo.bounds;
-    final freeW = math.max(40.0, vp.width - 56);
-    final freeH = math.max(40.0, vp.height - widget.topInset - widget.bottomInset - 24);
+    final freeW = math.max(40.0, vp.width - 100);
+    final freeH = math.max(40.0, vp.height - widget.topInset - widget.bottomInset - 36);
     final bw = math.max(b.width, 1.0);
     final bh = math.max(b.height, 1.0);
     final s = math.min(freeW / bw, freeH / bh);

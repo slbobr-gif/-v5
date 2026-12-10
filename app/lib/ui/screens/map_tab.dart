@@ -263,6 +263,14 @@ class _MapTabState extends ConsumerState<MapTab> {
                 bottomInset: 60,
               ),
             ),
+            Positioned(left: 0, right: 0, top: 0, height: 112, child: IgnorePointer(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .45, 1]).createShader(rect),
+                child: ChapterArtwork(chapter: ch),
+              ),
+            )),
             const Positioned(
               left: 0,
               right: 0,
@@ -384,7 +392,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     MapForecast fc,
   ) {
     final w = content.world;
-    final line = RouteLine.of(content);
+    final line = RouteLine.of(content, chapter: ch);
     final start = w.chapterStartPos(ch);
     final end = w.chapterEndPos(ch);
     bool inCh(double p) => p >= start - 1 && p <= end + 1;
@@ -605,6 +613,7 @@ class _MapTabState extends ConsumerState<MapTab> {
           sub: [kindLabel, status].where((s) => s.isNotEmpty).join(' · '),
           accent: inKm,
           meta: arrive,
+          body: (p['desc'] as String?)?.isNotEmpty == true ? p['desc'] as String : null,
           chips: chips,
         );
       case _K.spirit:
