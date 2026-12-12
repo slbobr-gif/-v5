@@ -1601,7 +1601,7 @@
       }
     }
   },
-  "heroStoveReady": "Горелка · газ {left}/{max} · подогреет еду и воду в рюкзаке: {n} шт.",
+  "heroStoveReady": "Горелка · газ {left}/{max}\nМожно нагреть: {n} {n, plural, one{предмет} few{предмета} many{предметов} other{предмета}}",
   "@heroStoveReady": {
     "placeholders": {
       "left": {
