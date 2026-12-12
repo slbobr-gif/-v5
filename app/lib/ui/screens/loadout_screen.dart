@@ -359,11 +359,13 @@ class _LoadoutScreenState extends ConsumerState<LoadoutScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          toolbarHeight: 72,
+          flexibleSpace: const ChapterArtwork(chapter: 1),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => _tab == 1 ? _toGear() : widget.onBack(),
           ),
-          title: Text(l.loadoutTitle),
+          title: ScreenTitle(title: l.loadoutTitle),
           bottom: widget.stageBar,
         ),
         body: Column(

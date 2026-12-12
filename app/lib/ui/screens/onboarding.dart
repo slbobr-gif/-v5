@@ -316,7 +316,7 @@ class _StageBar extends StatelessWidget implements PreferredSizeWidget {
                         decoration: BoxDecoration(
                           color: i == stage
                               ? Palette.accent
-                              : (i < stage ? Palette.accentDeep : const Color(0xFF2A3B4F)),
+                              : (i < stage ? Palette.accentDeep : Palette.inkHigh),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),

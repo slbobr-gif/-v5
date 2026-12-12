@@ -92,7 +92,7 @@ Future<void> showDoneMessage(BuildContext context, WidgetRef ref) async {
               Text(l.doneTitle, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.headlineSmall),
               Text('${l.medalPromise} ${l.medalPromiseDone}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFFE8C15A), fontStyle: FontStyle.italic)),
+                  style: const TextStyle(color: Palette.coin, fontStyle: FontStyle.italic)),
               const SizedBox(height: Gap.m),
               Text(l.doneText(s.days, groupInt(s.steps)), style: const TextStyle(height: 1.45)),
               const SizedBox(height: 4),
@@ -155,9 +155,9 @@ class FinishedCards extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l.doneTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      Text(l.doneTitle, style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 18)),
                       Text(l.medalPromise,
-                          style: const TextStyle(color: Color(0xFFE8C15A), fontStyle: FontStyle.italic, fontSize: 13)),
+                          style: const TextStyle(color: Palette.coin, fontStyle: FontStyle.italic, fontSize: 13)),
                       const SizedBox(height: 4),
                       Text(
                         l.homeDoneLine(fmtKm(s.totalKm), l.statDays(s.days), groupInt(s.steps)),

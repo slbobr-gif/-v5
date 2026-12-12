@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
+import '../widgets/common.dart';
 import '../widgets/finale_widgets.dart';
 import 'finale_flow.dart' show MedalBody;
 
@@ -17,7 +18,9 @@ class JourneysScreen extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final list = ref.watch(appProvider).profile?.journeys ?? const [];
     return Scaffold(
-      appBar: AppBar(title: Text(l.journalJourneys)),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: const ChapterArtwork(chapter: 6),
+        title: ScreenTitle(title: l.journalJourneys)),
       body: ListView(
         padding: const EdgeInsets.all(Gap.m),
         children: [
@@ -27,7 +30,7 @@ class JourneysScreen extends ConsumerWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(Gap.radius),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(appBar: AppBar(), body: MedalBody(data: MedalData.fromJson(j))),
+                  builder: (_) => Scaffold(appBar: AppBar(toolbarHeight: 72, flexibleSpace: const ChapterArtwork(chapter: 6)), body: MedalBody(data: MedalData.fromJson(j))),
                 )),
                 child: Container(
                   padding: const EdgeInsets.all(12),

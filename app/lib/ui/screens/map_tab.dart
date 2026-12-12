@@ -6,7 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../app/app_controller.dart';
 import '../../app/ui_flags.dart';
@@ -30,8 +30,12 @@ double mapNight(Engine eng, int ch) {
 }
 
 /// Слои карты по порядку чипов.
-const mapLayerIds = <String>['markets', 'spirits', 'nights', 'events'];
-const _defaultLayers = <String>['markets', 'spirits', 'nights'];
+const mapLayerIds = <String>['spirits', 'nights', 'events', 'markets'];
+const _defaultLayers = mapLayerIds;
+
+/// Галочка означает подтверждённое завершение, а не только координату или прогноз.
+bool mapEncounterCompleted({required double eventPos, required double heroPos, required bool recorded}) =>
+    recorded && eventPos <= heroPos;
 
 /// Существа, для которых есть медальон assets/art/creatures/<id>.svg.
 const _creatureArt = <String>{
@@ -131,7 +135,7 @@ class MapForecast {
 enum _K { place, market, spirit, night, event }
 
 class _Info {
-  const _Info(this.kind, this.pos, {this.place, this.creature, this.day = 0, this.past = false, this.quest = false});
+  const _Info(this.kind, this.pos, {this.place, this.creature, this.day = 0, this.past = false, this.quest = false, this.title});
   final _K kind;
   final double pos;
   final Json? place;
@@ -139,6 +143,7 @@ class _Info {
   final int day;
   final bool past;
   final bool quest;
+  final String? title;
 }
 
 /// Сторона подписи: нормаль к пути, смотрящая вправо (подписи справа, значки слоёв — слева).
@@ -163,6 +168,8 @@ class _MapTabState extends ConsumerState<MapTab> {
   String? _sel;
   int _fit = 0;
   int _hero = 0;
+  int _zoomTick = 0;
+  bool _zoomIn = true;
   bool _heroStart = false;
 
   bool _playable(World w, int ch) => w.chapterById(ch)['playable'] != false;
@@ -224,11 +231,15 @@ class _MapTabState extends ConsumerState<MapTab> {
     final (marks, info, nextId) = _marks(content, hero, ch, layers, fc);
     final heroKm = _num.format((hero.pos / 1000).round());
     final allKm = _num.format((w.length / 1000).round());
+    final selectedPlace = info[_sel]?.place;
+    final focusId = selectedPlace == null ? (nextId ?? '${chapter['to']}') : '${selectedPlace['id']}';
+    final focusPlace = w.placeById[focusId] ?? const <String, dynamic>{};
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Stack(
+        child: Column(children: [
+          Expanded(child: Stack(
           children: [
             Positioned.fill(
               child: ChapterMapView(
@@ -245,24 +256,34 @@ class _MapTabState extends ConsumerState<MapTab> {
                 night: mapNight(eng, ch),
                 fitTick: _fit,
                 heroTick: _hero,
+                zoomTick: _zoomTick,
+                zoomIn: _zoomIn,
                 focusHeroOnStart: _heroStart,
-                topInset: 72,
+                topInset: 90,
                 bottomInset: 60,
               ),
             ),
+            Positioned(left: 0, right: 0, top: 0, height: 112, child: IgnorePointer(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .45, 1]).createShader(rect),
+                child: ChapterArtwork(chapter: ch),
+              ),
+            )),
             const Positioned(
               left: 0,
               right: 0,
               top: 0,
-              height: 84,
+              height: 98,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Palette.ink, Color(0x000E1621)],
-                      stops: [0.25, 1.0],
+                      colors: [Color(0xB3071C20), Color(0x00071C20)],
+                      stops: [0.0, 1.0],
                     ),
                   ),
                 ),
@@ -275,6 +296,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               child: _ChapterSwitcher(
                 kicker: kicker,
                 route: route,
+                chapterTitle: '${chapter['title']}',
                 done: doneKm,
                 total: lenKm,
                 a11y: l.mapChapterA11y(ch, route, doneKm, lenKm),
@@ -285,25 +307,19 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             ),
             Positioned(
-              left: 10,
-              bottom: 56,
-              child: MiniRouteMap(
-                content: content,
-                viewCh: ch,
-                heroPos: hero.pos,
-                label: l.mapMiniKm(heroKm, allKm),
-                semanticsLabel: l.mapMiniA11y(heroKm, allKm),
-                onPick: (pick) {
-                  if (pick != ch) _go(w, pick, l);
-                },
-              ),
-            ),
-            Positioned(
               right: 12,
               bottom: 58,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  _RoundButton(icon: Icons.add, tooltip: l.mapZoomIn, onTap: () => setState(() {
+                    _sel = null; _zoomIn = true; _zoomTick++;
+                  })),
+                  const SizedBox(height: 8),
+                  _RoundButton(icon: Icons.remove, tooltip: l.mapZoomOut, onTap: () => setState(() {
+                    _sel = null; _zoomIn = false; _zoomTick++;
+                  })),
+                  const SizedBox(height: 8),
                   _RoundButton(
                     icon: Icons.crop_free,
                     tooltip: l.mapWholeChapter,
@@ -331,7 +347,7 @@ class _MapTabState extends ConsumerState<MapTab> {
             ),
             if (content.map.attribution.isNotEmpty)
               Positioned(
-                left: 92,
+                left: 12,
                 right: 66,
                 bottom: 52,
                 child: IgnorePointer(
@@ -349,12 +365,20 @@ class _MapTabState extends ConsumerState<MapTab> {
               bottom: 10,
               child: _LayerChips(
                 on: layers,
-                labels: [l.mapLayerMarkets, l.mapLayerSpirits, l.mapLayerNights, l.mapLayerEvents],
+                labels: [l.mapLayerSpirits, l.mapLayerNights, l.mapLayerEvents, l.mapLayerMarkets],
                 onToggle: (id) => _toggleLayer(id, layers),
               ),
             ),
           ],
-        ),
+        )),
+        Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 4), child: Column(children: [
+          MapPlaceSummary(chapter: ch, place: focusPlace, placeId: focusId,
+            onTap: () => setState(() => _sel = _sel == 'place:$focusId' ? null : 'place:$focusId')),
+          const SizedBox(height: 5),
+          MapJourneyFooter(world: w, currentChapter: ch, heroPos: hero.pos,
+            label: l.mapMiniKm(heroKm, allKm), onPick: (pick) { if (pick != ch) _go(w, pick, l); }),
+        ])),
+        ]),
       ),
     );
   }
@@ -368,7 +392,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     MapForecast fc,
   ) {
     final w = content.world;
-    final line = RouteLine.of(content);
+    final line = RouteLine.of(content, chapter: ch);
     final start = w.chapterStartPos(ch);
     final end = w.chapterEndPos(ch);
     bool inCh(double p) => p >= start - 1 && p <= end + 1;
@@ -390,41 +414,54 @@ class _MapTabState extends ConsumerState<MapTab> {
         if (!reached && nextId == null) nextId = pid;
         final kind = p['kind'];
         final big = kind == 'city' || kind == 'start' || kind == 'finish';
+        final label = _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big,
+          reached: reached, artwork: mapPlaceArtwork(pid));
         labels.add(MapMark(
           id: 'lbl:$pid',
           at: pt,
           shift: side * (big ? 11.0 : 9.0),
           align: side.dx >= 0 ? Alignment.centerLeft : Alignment.centerRight,
-          child: _PlaceLabel(text: shortPlaceName('${p['name']}'), big: big, reached: reached),
+          labelFootprint: label.footprint,
+          child: label,
         ));
         final id = 'place:$pid';
         marks.add(MapMark(id: id, at: pt, tappable: true, child: const SizedBox(width: 1, height: 1)));
         info[id] = _Info(_K.place, at, place: p);
       }
-      if (layers.contains('markets') && p['market'] is String && at >= hero.pos - 1) {
+      if (layers.contains('markets') && p['market'] is String) {
         final id = 'market:$pid';
         marks.add(MapMark(
           id: id,
           at: pt,
-          shift: -side * (virtual ? 12.0 : 19.0),
+          shift: -side * (virtual ? 18.0 : 24.0),
+          leader: true,
           tappable: true,
-          child: _MarketBadge(lit: !virtual, selected: _sel == id),
+          child: _MarketBadge(lit: !virtual && !reached, selected: _sel == id),
         ));
-        info[id] = _Info(_K.market, at, place: p);
+        info[id] = _Info(_K.market, at, place: p, past: reached);
       }
     }
 
+    // Индекс завершённых встреч: один проход журнала вместо поиска для каждой метки.
+    final recorded = <String>{...hero.seen};
+    for (final j in hero.journal) {
+      if (j.kind == 'event' && j.data['pos'] is num && (j.data['pos'] as num) <= hero.pos) {
+        final id = j.data['event'];
+        if (id is String) recorded.add(id);
+      }
+    }
     // духи и события из авторских якорных событий
     for (final a in w.anchored) {
       if (!inCh(a.pos)) continue;
       final eid = '${a.event['id']}';
       final cr = content.eventCreature(a.event);
-      final passed = a.pos <= hero.pos + 1;
-      final seen = hero.seen.contains(eid);
+      final passed = a.pos < hero.pos;
+      final seen = recorded.contains(eid);
+      final completed = mapEncounterCompleted(eventPos: a.pos, heroPos: hero.pos, recorded: seen);
       final side = _labelSide(line, a.pos);
       if (cr != null) {
         if (!layers.contains('spirits') || (passed && !seen)) continue;
-        final known = passed && seen;
+        final known = completed;
         final id = 'spirit:$eid';
         marks.add(MapMark(
           id: id,
@@ -436,7 +473,7 @@ class _MapTabState extends ConsumerState<MapTab> {
         ));
         info[id] = _Info(_K.spirit, a.pos, creature: known ? cr : null, past: known);
       } else {
-        if (!layers.contains('events') || passed || seen) continue;
+        if (!layers.contains('events') || (passed && !seen)) continue;
         final id = 'event:$eid';
         marks.add(MapMark(
           id: id,
@@ -444,9 +481,35 @@ class _MapTabState extends ConsumerState<MapTab> {
           shift: side * 26,
           leader: true,
           tappable: true,
-          child: _EventBadge(selected: _sel == id),
+          child: _EventBadge(selected: _sel == id, past: completed),
         ));
-        info[id] = _Info(_K.event, a.pos);
+        info[id] = _Info(_K.event, a.pos, past: completed, title: completed ? '${a.event['title'] ?? ''}' : null);
+      }
+    }
+
+    // История реально завершённых случайных событий и шагов квестов.
+    // Якорные события уже отрисованы выше; не дублируем их.
+    final anchoredIds = {for (final a in w.anchored) '${a.event['id']}'};
+    for (var i = 0; i < hero.journal.length; i++) {
+      final j = hero.journal[i];
+      if (j.kind != 'event' || j.data['pos'] is! num) continue;
+      final jp = (j.data['pos'] as num).toDouble();
+      if (!inCh(jp) || !mapEncounterCompleted(eventPos: jp, heroPos: hero.pos, recorded: true)) continue;
+      final eid = '${j.data['event'] ?? ''}';
+      if (eid.isEmpty || anchoredIds.contains(eid)) continue;
+      final ev = w.eventsById[eid];
+      final cr = ev == null ? null : content.eventCreature(ev);
+      final side = _labelSide(line, jp);
+      final id = 'history:$i';
+      final title = j.data['title'] as String?;
+      if (cr != null && layers.contains('spirits')) {
+        marks.add(MapMark(id: id, at: line.at(jp), shift: -side * 30, leader: true,
+          tappable: true, child: _SpiritMedal(creature: cr, selected: _sel == id)));
+        info[id] = _Info(_K.spirit, jp, creature: cr, past: true, title: title);
+      } else if (cr == null && layers.contains('events')) {
+        marks.add(MapMark(id: id, at: line.at(jp), shift: side * 26, leader: true,
+          tappable: true, child: _EventBadge(selected: _sel == id, past: true)));
+        info[id] = _Info(_K.event, jp, past: true, title: title);
       }
     }
 
@@ -494,7 +557,7 @@ class _MapTabState extends ConsumerState<MapTab> {
       for (final (np, d) in fc.past) {
         if (!inCh(np)) continue;
         final id = 'night:p$d';
-        marks.add(MapMark(id: id, at: line.at(np), tappable: true, child: _NightBadge(past: true, selected: _sel == id)));
+        marks.add(MapMark(id: id, at: line.at(np), shift: _labelSide(line, np) * 22, leader: true, tappable: true, child: _NightBadge(past: true, selected: _sel == id)));
         info[id] = _Info(_K.night, np, day: d, past: true);
       }
       for (var k = 0; k < fc.ahead.length; k++) {
@@ -503,13 +566,19 @@ class _MapTabState extends ConsumerState<MapTab> {
         if (!inCh(np)) continue;
         final d = fc.today + k;
         final id = 'night:f$d';
-        marks.add(MapMark(id: id, at: line.at(np), tappable: true, child: _NightBadge(past: false, selected: _sel == id)));
+        marks.add(MapMark(id: id, at: line.at(np), shift: _labelSide(line, np) * 22, leader: true, tappable: true, child: _NightBadge(past: false, selected: _sel == id)));
         info[id] = _Info(_K.night, np, day: d);
       }
     }
 
     // подписи — под значками (раньше в списке, значит ниже при рисовании)
-    return (<MapMark>[...labels, ...marks], info, nextId);
+    final decor = <MapMark>[
+      for (final (name, point) in mapDecorations(line, ch))
+        MapMark(id: 'decor:$name', at: point,
+          child: IgnorePointer(child: Opacity(opacity: .82,
+            child: _MapGlyph(name, size: name == 'map_fox' ? 14 : 11)))),
+    ];
+    return (<MapMark>[...decor, ...labels, ...marks], info, nextId);
   }
 
   // ---------------------------------------------------------------- карточка по тапу
@@ -527,7 +596,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     final ahead = it.pos > hero.pos + 1;
     final km = ribbonKm(math.max(0.0, it.pos - hero.pos) / 1000);
     final inKm = ahead ? l.mapInKm(km) : null;
-    final arrive = ahead ? l.mapArriveDay(fc.dayAt(it.pos)) : null;
+    const String? arrive = null;
     switch (it.kind) {
       case _K.place:
       case _K.market:
@@ -561,6 +630,7 @@ class _MapTabState extends ConsumerState<MapTab> {
           sub: [kindLabel, status].where((s) => s.isNotEmpty).join(' · '),
           accent: inKm,
           meta: arrive,
+          body: (p['desc'] as String?)?.isNotEmpty == true ? p['desc'] as String : null,
           chips: chips,
         );
       case _K.spirit:
@@ -593,11 +663,12 @@ class _MapTabState extends ConsumerState<MapTab> {
         );
       case _K.event:
         return _PopBody(
-          icon: const _EventBadge(selected: true, size: 30),
-          title: it.quest ? l.mapQuestHint : l.mapEventTitle,
+          icon: _EventBadge(selected: true, size: 30, past: it.past),
+          title: it.past && (it.title?.isNotEmpty ?? false) ? it.title! : l.mapEventTitle,
+          sub: it.past ? l.mapStatusPassed : null,
           accent: inKm,
           meta: arrive,
-          body: l.mapEventBody,
+          body: it.past ? null : l.mapEventBody,
         );
     }
   }
@@ -639,12 +710,91 @@ double? _priceMult(GameContent content, String market) {
   return v is num ? v.toDouble() : null;
 }
 
+/// Карточка выбранного/следующего реального места из эталонной компоновки карты.
+class MapPlaceSummary extends StatelessWidget {
+  const MapPlaceSummary({super.key, required this.chapter, required this.place, required this.placeId, required this.onTap});
+  final int chapter;
+  final Json place;
+  final String placeId;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final path = placeId == 'tver' ? 'assets/art/scenes/place_tver.webp' : mapPlaceArtwork(placeId);
+    final desc = '${place['desc'] ?? ''}';
+    return SectionCard(onTap: onTap, padding: const EdgeInsets.all(7), child: Row(children: [
+      SizedBox(width: 112, height: 72, child: ClipRRect(borderRadius: BorderRadius.circular(9),
+        child: path == null ? ChapterArtwork(chapter: chapter, route: true, shade: false)
+          : Image.asset(path, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ChapterArtwork(chapter: chapter, route: true)))),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${place['name'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w600, height: 1.12)),
+        if (desc.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(desc, maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Palette.parchmentDim, height: 1.2)),
+        ],
+      ])),
+      const Icon(Icons.chevron_right, size: 18, color: Palette.parchment),
+    ]));
+  }
+}
+
+/// Ровно реальные главы. Сохраняет переход по главе, как прежняя мини-карта.
+class MapJourneyFooter extends StatelessWidget {
+  const MapJourneyFooter({super.key, required this.world, required this.currentChapter, required this.heroPos, required this.label, required this.onPick});
+  final World world;
+  final int currentChapter;
+  final double heroPos;
+  final String label;
+  final ValueChanged<int> onPick;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
+      Positioned.fill(child: ChapterArtwork(chapter: 6, route: true)),
+      Padding(padding: const EdgeInsets.fromLTRB(7, 5, 7, 4), child: Column(children: [
+        Row(children: [
+          Expanded(child: Text('${l.statsFrom} → ${l.statsTo} · ${l.statKm(_num.format((world.length / 1000).round()))}',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'serif', fontSize: 13, fontWeight: FontWeight.w700))),
+          Text(label, style: const TextStyle(color: Palette.parchmentDim, fontSize: 10)),
+        ]),
+        Row(children: [
+          for (final c in world.chapters)
+            Expanded(child: Builder(builder: (context) {
+              final id = toI(c['id']);
+              final a = world.chapterStartPos(id), b = world.chapterEndPos(id);
+              final fraction = b <= a ? 0.0 : ((heroPos - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+              final active = id == currentChapter;
+              return Semantics(button: true, selected: active, label: l.chapterLabel(id),
+                child: InkWell(key: ValueKey('map-chapter-$id'), onTap: () => onPick(id), child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                  child: Column(children: [
+                    Stack(alignment: Alignment.center, children: [
+                      LinearProgressIndicator(value: fraction, minHeight: 3,
+                        color: Palette.accent, backgroundColor: Palette.chipLine),
+                      Icon(active ? Icons.radio_button_checked : Icons.circle_outlined, size: 13,
+                        color: active || fraction >= 1 ? Palette.accent : Palette.parchmentDim),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(l.chapterLabel(id), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'serif', fontSize: 10, color: active ? Palette.accent : Palette.parchmentDim)),
+                  ]),
+                )));
+            })),
+        ]),
+      ])),
+    ]));
+  }
+}
+
 // ---------------------------------------------------------------- шапка-переключатель глав
 
 class _ChapterSwitcher extends StatelessWidget {
   const _ChapterSwitcher({
     required this.kicker,
     required this.route,
+    required this.chapterTitle,
     required this.done,
     required this.total,
     required this.a11y,
@@ -656,6 +806,7 @@ class _ChapterSwitcher extends StatelessWidget {
 
   final String kicker;
   final String route;
+  final String chapterTitle;
   final String done;
   final String total;
   final String a11y;
@@ -670,13 +821,11 @@ class _ChapterSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Container(
-      height: 56,
+      height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
-        color: const Color(0xF216222F),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(Gap.radius),
-        border: Border.all(color: Palette.inkHigh),
-        boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 16, offset: Offset(0, 6))],
       ),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.2,
@@ -703,12 +852,10 @@ class _ChapterSwitcher extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: Palette.parchmentDim, height: 1.15),
                     ),
-                    Text(
-                      route,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.25),
-                    ),
+                    Text(chapterTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.w700, height: 1.1)),
+                    Text(route, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim, height: 1.2)),
                   ],
                 ),
               ),
@@ -802,7 +949,7 @@ class _RoundButton extends StatelessWidget {
           boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))],
         ),
         child: Material(
-          color: const Color(0xF016222F),
+          color: Palette.inkRaised,
           shape: const CircleBorder(side: BorderSide(color: Palette.inkHigh)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -815,12 +962,20 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-const _layerIcons = <IconData>[
-  Icons.shopping_basket_outlined,
-  Icons.local_fire_department_outlined,
-  Icons.nightlight_outlined,
-  Icons.help_outline,
-];
+const mapLayerArtwork = <String>['map_spirit', 'map_camp', 'map_event', 'map_market'];
+
+/// Пиктограммы из исходного макета; состояния и нажатия задаются виджетами.
+class _MapGlyph extends StatelessWidget {
+  const _MapGlyph(this.name, {required this.size, this.fallback = Icons.circle_outlined});
+  final String name;
+  final double size;
+  final IconData fallback;
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/art/ui/$name.webp',
+    width: size, height: size, fit: BoxFit.contain, excludeFromSemantics: true,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (_, __, ___) => Icon(fallback, size: size, color: Palette.parchmentDim));
+}
 
 class _LayerChips extends StatelessWidget {
   const _LayerChips({required this.on, required this.labels, required this.onToggle});
@@ -839,7 +994,7 @@ class _LayerChips extends StatelessWidget {
             if (i > 0) const SizedBox(width: 5),
             Expanded(
               child: _LayerChip(
-                icon: _layerIcons[i],
+                artwork: mapLayerArtwork[i],
                 label: labels[i],
                 on: on.contains(mapLayerIds[i]),
                 onTap: () => onToggle(mapLayerIds[i]),
@@ -853,9 +1008,9 @@ class _LayerChips extends StatelessWidget {
 }
 
 class _LayerChip extends StatelessWidget {
-  const _LayerChip({required this.icon, required this.label, required this.on, required this.onTap});
+  const _LayerChip({required this.artwork, required this.label, required this.on, required this.onTap});
 
-  final IconData icon;
+  final String artwork;
   final String label;
   final bool on;
   final VoidCallback onTap;
@@ -868,9 +1023,9 @@ class _LayerChip extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: on ? const Color(0x213FD6CC) : const Color(0xF216222F),
+        color: on ? Palette.inkRaised : Palette.ink,
         shape: StadiumBorder(
-          side: BorderSide(color: on ? Palette.accent : Palette.inkHigh, width: on ? 1.5 : 1),
+          side: BorderSide(color: on ? Palette.chipLine : Palette.inkHigh, width: 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -884,17 +1039,18 @@ class _LayerChip extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 15, color: on ? Palette.accent : const Color(0xFF7F8B98)),
+                    Opacity(opacity: on ? 1 : .45, child: _MapGlyph(artwork, size: 19)),
                     const SizedBox(width: 4),
                     Text(
                       label,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontFamily: 'serif', fontSize: 12,
                         color: on ? Palette.parchment : Palette.parchmentDim,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
+                    if (on) ...[const SizedBox(width: 4), const Icon(Icons.check_circle, color: Palette.accent, size: 12)],
                   ],
                 ),
               ),
@@ -908,32 +1064,66 @@ class _LayerChip extends StatelessWidget {
 
 // ---------------------------------------------------------------- значки слоёв
 
+/// Миниатюры только тех реальных мест, для которых есть фрагменты согласованной карты.
+String? mapPlaceArtwork(String placeId) {
+  if (placeId == 'novgorod') return 'assets/art/scenes/place_novgorod.webp';
+  final name = switch (placeId) {
+    'kremlin' => 'moscow',
+    'tver' || 'khimki' || 'gorodnya' || 'zavidovo' => placeId,
+    _ => null,
+  };
+  return name == null ? null : 'assets/art/scenes/map_place_$name.webp';
+}
+
 class _PlaceLabel extends StatelessWidget {
-  const _PlaceLabel({required this.text, required this.big, required this.reached});
+  const _PlaceLabel({required this.text, required this.big, required this.reached, this.artwork});
 
   final String text;
   final bool big;
   final bool reached;
+  final String? artwork;
+
+  Size get footprint {
+    final painter = TextPainter(text: TextSpan(text: text, style: TextStyle(
+      fontFamily: 'serif', fontSize: big ? 12 : 11, fontWeight: FontWeight.w400)),
+      textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling, maxLines: 1)..layout();
+    final width = painter.width + 10;
+    final height = painter.height + 6;
+    painter.dispose();
+    return Size(math.max(width, artwork == null ? 0.0 : (big ? 46.0 : 34.0)),
+      height + (artwork == null ? 0.0 : (big ? 30.0 : 21.0)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    final label = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(color: Palette.ink.withAlpha(225), borderRadius: BorderRadius.circular(9), border: Border.all(color: Palette.chipLine, width: .6)),
+      child: Text(
       text,
       maxLines: 1,
       softWrap: false,
       textScaler: TextScaler.noScaling,
       style: TextStyle(
-        fontSize: big ? 12 : 10.5,
-        fontWeight: big ? FontWeight.w700 : FontWeight.w400,
+        fontFamily: 'serif', fontSize: big ? 12 : 11,
+        fontWeight: FontWeight.w400,
         color: reached ? Palette.parchment : const Color(0xFFB5BFC9),
         shadows: _halo,
       ),
+      ),
     );
+    if (artwork == null) return label;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Image.asset(artwork!, width: big ? 46 : 34, height: big ? 30 : 21,
+        fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      label,
+    ]);
   }
 }
 
 class _MarketBadge extends StatelessWidget {
-  const _MarketBadge({required this.lit, required this.selected, this.size = 20});
+  const _MarketBadge({required this.lit, required this.selected, this.size = 17});
 
   final bool lit;
   final bool selected;
@@ -949,11 +1139,8 @@ class _MarketBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.32),
         border: Border.all(color: selected ? Palette.accent : Palette.chipLine, width: selected ? 1.8 : 1),
       ),
-      child: Icon(
-        Icons.shopping_basket_outlined,
-        size: size * 0.66,
-        color: (lit || selected) ? Palette.accent : Palette.parchmentDim,
-      ),
+      child: Center(child: Opacity(opacity: (lit || selected) ? 1 : .55,
+        child: _MapGlyph('map_market', size: size * .86, fallback: Icons.shopping_basket_outlined))),
     );
   }
 }
@@ -983,7 +1170,7 @@ class _QMark extends StatelessWidget {
 
 /// Медальон духа: встреченный — его портрет, впереди — огонёк и «?» (без имени и картинки).
 class _SpiritMedal extends StatelessWidget {
-  const _SpiritMedal({required this.creature, required this.selected, this.size = 26});
+  const _SpiritMedal({required this.creature, required this.selected, this.size = 20});
 
   final String? creature;
   final bool selected;
@@ -995,7 +1182,7 @@ class _SpiritMedal extends StatelessWidget {
     final known = cr != null;
     final Widget face = (cr != null && _creatureArt.contains(cr))
         ? ClipOval(child: Art('assets/art/creatures/$cr.svg', width: size, height: size, fit: BoxFit.cover))
-        : Icon(Icons.local_fire_department_outlined, size: size * 0.55, color: const Color(0xFF8696A8));
+        : _MapGlyph('map_spirit', size: size * .85, fallback: Icons.auto_awesome);
     return SizedBox(
       width: size + 6,
       height: size + 6,
@@ -1009,7 +1196,7 @@ class _SpiritMedal extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: known ? const Color(0xFF1D2F40) : const Color(0xFF141E2A),
+              color: known ? Palette.inkHigh : Palette.inkRaised,
               border: Border.all(
                 color: (selected || known) ? Palette.accent : _greyLine,
                 width: selected ? 2 : 1.3,
@@ -1019,6 +1206,7 @@ class _SpiritMedal extends StatelessWidget {
             child: face,
           ),
           if (!known) const Positioned(right: -1, top: -1, child: _QMark()),
+          if (known) const Positioned(right: -2, top: -2, child: Icon(Icons.check_circle, color: Palette.accent, size: 11)),
         ],
       ),
     );
@@ -1043,17 +1231,15 @@ class _NightBadge extends StatelessWidget {
         color: Palette.ink,
         border: Border.all(color: line, width: selected ? 1.8 : 1.2),
       ),
-      child: Icon(
-        Icons.nightlight_outlined,
-        size: size * 0.62,
-        color: past ? Palette.parchment : Palette.parchmentDim,
-      ),
+      child: Center(child: Opacity(opacity: past || selected ? 1 : .68,
+        child: _MapGlyph('map_camp', size: size * .86, fallback: Icons.cabin_outlined))),
     );
   }
 }
 
 class _EventBadge extends StatelessWidget {
-  const _EventBadge({required this.selected, this.size = 20});
+  const _EventBadge({required this.selected, this.size = 16, this.past = false});
+  final bool past;
 
   final bool selected;
   final double size;
@@ -1066,28 +1252,12 @@ class _EventBadge extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Transform.rotate(
-            angle: math.pi / 4,
-            child: Container(
-              width: size * 0.7,
-              height: size * 0.7,
-              decoration: BoxDecoration(
-                color: Palette.inkRaised,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: selected ? Palette.accent : Palette.chipLine, width: selected ? 1.6 : 1),
-              ),
-            ),
-          ),
-          Text(
-            '?',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: size * 0.48,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              color: selected ? Palette.accent : _textSoft,
-            ),
-          ),
+          Container(width: size, height: size,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Palette.ink,
+              border: Border.all(color: selected || past ? Palette.accent : Palette.chipLine)),
+            child: Center(child: _MapGlyph('map_event', size: size * .84, fallback: Icons.auto_awesome_outlined))),
+          if (past) Positioned(right: 0, bottom: 0,
+            child: Icon(Icons.check_circle, color: Palette.accent, size: size * .52)),
         ],
       ),
     );

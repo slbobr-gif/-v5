@@ -129,8 +129,7 @@ class _StoryPage extends ConsumerWidget {
               child: ListView(
                 padding: _pad(context),
                 children: [
-                  Text(l.chapterDone(chId), style: const TextStyle(color: Palette.accent, letterSpacing: 1.5)),
-                  Text('${ch['title']}', style: Theme.of(context).textTheme.headlineMedium),
+                  ChapterSceneBanner(chapter: chId, kicker: l.chapterDone(chId), title: '${ch['title']}'),
                   const SizedBox(height: Gap.l),
                   StoryText('${ch['outro'] ?? ''}'),
                   // финал главы зависит от прошлых решений: абзацы по флагам героя
@@ -141,8 +140,7 @@ class _StoryPage extends ConsumerWidget {
                     ],
                   if (nx != null) ...[
                     const SizedBox(height: Gap.xl),
-                    Text(l.chapterLabel(toI(nx['id'])), style: const TextStyle(color: Palette.accent, letterSpacing: 1.5)),
-                    Text('${nx['title']}', style: Theme.of(context).textTheme.titleLarge),
+                    ChapterSceneBanner(chapter: toI(nx['id']), kicker: l.chapterLabel(toI(nx['id'])), title: '${nx['title']}'),
                     const SizedBox(height: Gap.s),
                     StoryText('${nx['intro'] ?? ''}'),
                     if (nx['playable'] != true) ...[
@@ -193,15 +191,12 @@ class _StatsPage extends StatelessWidget {
               child: ListView(
                 padding: _pad(context),
                 children: [
-                  Text(l.statsChapterKicker(s.chapter).toUpperCase(),
-                      style: const TextStyle(color: Palette.accent, letterSpacing: 1.5, fontSize: 12)),
-                  Text('${ch['title']}', style: Theme.of(context).textTheme.headlineSmall),
-                  Text('${content.placeName('${ch['from']}')} → ${content.placeName('${ch['to']}')}',
-                      style: const TextStyle(color: Palette.parchmentDim)),
+                  ChapterSceneBanner(chapter: s.chapter, kicker: l.statsChapterKicker(s.chapter), title: '${ch['title']}',
+                    subtitle: '${content.placeName('${ch['from']}')} → ${content.placeName('${ch['to']}')}'),
                   const SizedBox(height: Gap.m),
                   Container(
                     height: 190,
-                    decoration: cardDecoration(color: const Color(0xFF0B1520)),
+                    decoration: cardDecoration(color: Palette.ink),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(Gap.radius),
                       child: JourneyMap(content: content, upTo: s.chapter, highlight: s.chapter),
@@ -346,7 +341,7 @@ class _ChatPage extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [Color(0xFFE5855D), Color(0xFFB07CE8)]),
+                      gradient: LinearGradient(colors: [Palette.parchment, Palette.accentDeep]),
                     ),
                     child: Text(name.isEmpty ? '' : name.substring(0, 1),
                         style: const TextStyle(color: Palette.ink, fontWeight: FontWeight.w700, fontSize: 17)),
@@ -403,7 +398,7 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: mine ? const Color(0xFF1F5C58) : Palette.inkRaised,
+          color: mine ? Palette.inkHigh : Palette.inkRaised,
           border: mine ? null : Border.all(color: Palette.inkHigh),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),

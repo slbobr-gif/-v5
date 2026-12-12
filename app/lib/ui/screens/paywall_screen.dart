@@ -29,14 +29,15 @@ class PaywallScreen extends ConsumerWidget {
     final st = hero?.stop;
     final place = st == null ? '' : c.content.placeName('${st['place'] ?? ''}');
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(toolbarHeight: 72,
+        flexibleSpace: ChapterArtwork(chapter: m.content?.world.chapterAt(hero?.pos ?? 0.0) ?? 1)),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, safeBottom(context) + Gap.l),
           children: [
             const Icon(Icons.lock_open_outlined, color: Palette.accent, size: 40),
             const SizedBox(height: Gap.m),
-            Text(l.paywallTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l.paywallTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 26, height: 1.2, color: Palette.parchment)),
             const SizedBox(height: Gap.s),
             StoryText(l.paywallBody),
             const SizedBox(height: Gap.l),

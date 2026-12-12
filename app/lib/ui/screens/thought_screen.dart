@@ -78,16 +78,19 @@ class _ThoughtScreenState extends ConsumerState<ThoughtScreen> {
     final l = AppLocalizations.of(context);
     final c = ref.read(appProvider.notifier);
     final t = c.content.thoughtForDay(widget.day);
+    final m = ref.watch(appProvider);
     if (c.thoughtLocked(widget.day)) return _Locked(day: widget.day);
     return Scaffold(
-      appBar: AppBar(title: Text(l.thoughtDay(widget.day))),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: c.content.world.chapterAt(m.hero?.pos ?? 0.0)),
+        title: ScreenTitle(title: l.thoughtDay(widget.day))),
       body: SafeArea(
         child: ListView(
           controller: _scroll,
           padding: const EdgeInsets.all(Gap.l),
           children: [
             Text('«${t.quote}»',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontStyle: FontStyle.italic, height: 1.4)),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontStyle: FontStyle.italic, height: 1.4)),
             const SizedBox(height: Gap.s),
             Text('— ${t.author}${t.source.isNotEmpty ? ', ${t.source}' : ''}',
                 style: const TextStyle(color: Palette.parchmentDim)),
