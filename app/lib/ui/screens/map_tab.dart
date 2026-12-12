@@ -664,11 +664,11 @@ class _MapTabState extends ConsumerState<MapTab> {
       case _K.event:
         return _PopBody(
           icon: _EventBadge(selected: true, size: 30, past: it.past),
-          title: (it.title?.isNotEmpty ?? false) ? it.title! : (it.quest ? l.mapQuestHint : l.mapEventTitle),
+          title: it.past && (it.title?.isNotEmpty ?? false) ? it.title! : l.mapEventTitle,
           sub: it.past ? l.mapStatusPassed : null,
           accent: inKm,
           meta: arrive,
-          body: l.mapEventBody,
+          body: it.past ? null : l.mapEventBody,
         );
     }
   }
