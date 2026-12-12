@@ -399,8 +399,11 @@ void main() {
         await settle();
         expect(find.byKey(const ValueKey('path-active-stop')), hasStop ? findsOneWidget : findsNothing);
         final vitals = find.byKey(const ValueKey('path-vitals'));
-        await tester.ensureVisible(vitals);
+        // ListView builds children lazily; scroll until the actual card is mounted.
+        await tester.scrollUntilVisible(vitals, 160,
+          scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
         await settle();
+        expect(vitals, findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'small path $width stop=$hasStop');
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
