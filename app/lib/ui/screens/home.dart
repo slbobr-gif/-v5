@@ -471,7 +471,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           if (stop != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-              child: JourneyStopBanner(onOpen: _openStop),
+              child: KeyedSubtree(key: const ValueKey('path-active-stop'), child: JourneyStopBanner(onOpen: _openStop)),
             ),
           if (hero.finished && stop == null)
             const Padding(
@@ -900,7 +900,8 @@ class StepRewardRail extends StatelessWidget {
     final next = tiers.indexWhere((t) => steps < toI(t['steps']));
     return LayoutBuilder(builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(1);
-      final minCell = 31.0 * math.max(1.0, scale);
+      // Keep full step thresholds legible rather than squeezing them into tiny labels.
+      final minCell = 42.0 * math.max(1.0, scale);
       final width = math.max(box.maxWidth, minCell * tiers.length);
       final cell = width / tiers.length;
       final span = math.max(0.0, width - cell);
@@ -925,8 +926,8 @@ class StepRewardRail extends StatelessWidget {
                 const SizedBox(height: 3),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: FittedBox(fit: BoxFit.scaleDown,
                   child: Text(_num.format(toI(tiers[i]['steps'])), maxLines: 1,
-                    style: const TextStyle(fontFamily: 'serif', fontSize: 8.5, height: 1.1)))),
-                Text('+${toI(tiers[i]['coins'])}', style: const TextStyle(fontFamily: 'serif', fontSize: 9.5,
+                    style: const TextStyle(fontFamily: 'serif', fontSize: 10.5, height: 1.1)))),
+                Text('+${toI(tiers[i]['coins'])}', style: const TextStyle(fontFamily: 'serif', fontSize: 11,
                   height: 1.1, color: Palette.coin)),
               ]),
             )),
