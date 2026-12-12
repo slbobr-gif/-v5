@@ -131,6 +131,7 @@ void main() {
         home: RepaintBoundary(key: boundaryKey, child: const HomeShell()),
       )));
       await settle();
+      expect(find.byKey(const ValueKey('path-active-stop')), findsNothing);
       if (ch == 1) {
         final thought = find.byKey(const ValueKey('path-thought'));
         expect(thought, findsOneWidget);
@@ -278,6 +279,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales,
       home: RepaintBoundary(key: activeKey, child: const HomeShell()))));
     await settle();
+    expect(find.byKey(const ValueKey('path-active-stop')), findsOneWidget);
     for (final tab in [0, 3]) {
       if (tab == 3) {
         await tester.tapAt(Offset(size.width * 3.5 / 4, size.height - 44));
@@ -377,6 +379,33 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(names.length, 44);
+    // Small viewport checks on the real shell, with and without an active stop.
+    for (final width in [320.0, 360.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 640));
+      for (final hasStop in [false, true]) {
+        final hero = HeroState.create(w, 31, now.millisecondsSinceEpoch, today);
+        hero.pos = spirit.pos;
+        hero.maxPos = hero.pos;
+        if (hasStop) hero.stop = {'type': 'event', 'event': spirit.event['id']};
+        hero.stats.addAll({'satiety': 10.0, 'water': 100.0, 'warmth': 75.0});
+        final model = AppModel(loading: false, content: content, hero: hero,
+          profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
+        await tester.pumpWidget(ProviderScope(key: ValueKey('small-$width-$hasStop'), overrides: [
+          appProvider.overrideWith(() => _FixtureController(model, today, 1)),
+          uiFlagsProvider.overrideWith(_FixtureFlags.new),
+        ], child: MaterialApp(theme: displayTheme, locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales, home: const HomeShell())));
+        await settle();
+        expect(find.byKey(const ValueKey('path-active-stop')), hasStop ? findsOneWidget : findsNothing);
+        final vitals = find.byKey(const ValueKey('path-vitals'));
+        await tester.ensureVisible(vitals);
+        await settle();
+        expect(tester.takeException(), isNull, reason: 'small path $width stop=$hasStop');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    }
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
       'Chapter 1: 90% of chapter; chapters 2-6: 50%. Odd chapters satiety 10%, even 80%, water 100%, warmth 75%.\n'
