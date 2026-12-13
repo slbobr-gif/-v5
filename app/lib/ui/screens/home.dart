@@ -971,13 +971,15 @@ class _TodayCard extends ConsumerWidget {
             if (c.manualSteps().containsKey(today))
               Flexible(child: Text(l.manualEditedMark, maxLines: 2, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)))
             else if (c.canEditSteps(today))
-              Flexible(child: TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(44, 34),
+              Flexible(child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 4), minimumSize: const Size(44, 34),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => openManualSteps(context, ref, today),
                 icon: Icon(c.premium ? Icons.edit_outlined : Icons.lock_outline, size: 14),
-                label: Text(l.stepsMismatch, maxLines: 2, style: const TextStyle(fontSize: 10.5)),
-              )),
+                label: Text(l.stepsMismatch, maxLines: 2, textAlign: TextAlign.end, style: const TextStyle(fontSize: 10.5)),
+              ))),
           ]),
           Row(children: [
             const Icon(Icons.directions_walk, size: 25, color: Palette.parchmentDim),
