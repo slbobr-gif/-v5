@@ -986,8 +986,7 @@ class _Tap extends StatelessWidget {
   }
 }
 
-/// Подгоняем размер названия под самое длинное слово, а не разрываем слово
-/// посередине узкой ячейки. Полное имя остаётся в семантике и описании.
+/// Название занимает одну строку; полное имя остаётся в семантике и описании.
 class _SlotName extends StatelessWidget {
   const _SlotName(this.name);
   final String name;
@@ -1005,35 +1004,15 @@ class _SlotName extends StatelessWidget {
       return width;
     }
 
-    var label = name;
-    var lines = <String>[name];
     var size = 12.0;
     if (box.hasBoundedWidth) {
       final available = math.max(0.0, box.maxWidth - 1.0);
-      if (widthOf(name, size) > available) {
-        // Choose a real word boundary (or an existing hyphen), never split a word.
-        var best = widthOf(name, size);
-        for (final boundary in RegExp(r'[\s-]+').allMatches(name)) {
-          final cut = boundary.group(0)!.contains('-') ? boundary.end : boundary.start;
-          final first = name.substring(0, cut).trimRight();
-          final second = name.substring(boundary.end).trimLeft();
-          if (first.isEmpty || second.isEmpty) continue;
-          final candidate = math.max(widthOf(first, size), widthOf(second, size));
-          if (candidate < best) {
-            best = candidate;
-            lines = [first, second];
-          }
-        }
-        // Measure with the actual scaler and inherited style. If space is still
-        // insufficient at the readable minimum, ellipsize rather than break letters.
-        while (size > 9.0 && lines.any((line) => widthOf(line, size) > available)) {
-          size = math.max(9.0, size - 0.25);
-        }
-        label = lines.join('\n');
+      while (size > 9.0 && widthOf(name, size) > available) {
+        size = math.max(9.0, size - 0.25);
       }
     }
-    return Text(label, key: ValueKey<String>('slot-name:$name'), semanticsLabel: name,
-      maxLines: 2, softWrap: false, overflow: TextOverflow.ellipsis,
+    return Text(name, key: ValueKey<String>('slot-name:$name'), semanticsLabel: name,
+      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center, style: base.copyWith(fontSize: size));
   });
 }
