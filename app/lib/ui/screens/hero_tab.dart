@@ -362,6 +362,18 @@ class _HeroTabState extends ConsumerState<HeroTab> {
             ]),
             const SizedBox(height: Gap.s),
 
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(l.vesselLegendDanger(eng.dangerBelow.round()),
+                  style: const TextStyle(fontSize: 11.5, color: Palette.coralLine)),
+                Text(l.vesselLegendBonus(toD((eng.b['bonus'] as Map)['satietyAtLeast']).round()),
+                  style: const TextStyle(fontSize: 11.5, color: Palette.accent)),
+              ],
+            ),
+            const SizedBox(height: Gap.s),
             if (eng.inBonus())
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.s),
