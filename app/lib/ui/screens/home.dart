@@ -672,30 +672,6 @@ class _VesselsCard extends StatelessWidget {
                   ),
                 ],
               ),
-            )
-          else
-            Wrap(
-              spacing: 12,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _LegendItem(
-                  swatch: const SizedBox(width: 10, height: 10, child: CustomPaint(painter: _HatchSwatchPainter())),
-                  label: l.vesselLegendDanger(danger.round()),
-                ),
-                _LegendItem(
-                  swatch: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Palette.accent,
-                      borderRadius: BorderRadius.circular(2),
-                      border: Border.all(color: Palette.lead),
-                    ),
-                  ),
-                  label: l.vesselLegendBonus(bonusAt.round()),
-                ),
-              ],
             ),
           if (inBonus && eng.noticed()) ...[
             const SizedBox(height: 4),
@@ -705,56 +681,6 @@ class _VesselsCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.swatch, required this.label});
-
-  final Widget swatch;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        swatch,
-        const SizedBox(width: 5),
-        // В Wrap ширина ограничена — Flexible переносит длинную подпись вместо переполнения строки.
-        Flexible(child: Text(label, style: const TextStyle(fontSize: 11.5, color: Palette.parchmentDim))),
-      ],
-    );
-  }
-}
-
-/// Квадратик со штриховкой «ниже порога — опасно».
-class _HatchSwatchPainter extends CustomPainter {
-  const _HatchSwatchPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    canvas.drawRect(r, Paint()..color = const Color(0xFF231A24));
-    canvas.save();
-    canvas.clipRect(r);
-    final p = Paint()
-      ..color = Palette.coralLine
-      ..strokeWidth = 1.6;
-    for (var x = 0.0; x < size.width + size.height; x += 4) {
-      canvas.drawLine(Offset(x, 0), Offset(x - size.height, size.height), p);
-    }
-    canvas.restore();
-    canvas.drawRect(
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Palette.lead,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HatchSwatchPainter oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------- карточки «Пути»
