@@ -769,8 +769,10 @@ class _ChallengeCard extends ConsumerWidget {
           Container(width: 1, height: 35, color: Palette.chipLine),
           const SizedBox(width: 6),
           Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(reward, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis,
+            Text(l.challengeRewardCoins(toI(ch['coins'])), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.1, color: Palette.coin)),
+            if (item.isNotEmpty) Text(m.content!.itemName(item), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, height: 1.1, color: Palette.coin)),
             Text('$n / $of', style: const TextStyle(fontFamily: 'serif', fontSize: 11, height: 1.1, color: Palette.parchment)),
             Text(status, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 9, height: 1.1, color: Palette.parchmentDim)),
