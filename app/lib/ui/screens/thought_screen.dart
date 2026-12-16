@@ -84,51 +84,65 @@ class _ThoughtScreenState extends ConsumerState<ThoughtScreen> {
       appBar: AppBar(toolbarHeight: 88,
         flexibleSpace: ChapterArtwork(chapter: c.content.world.chapterAt(m.hero?.pos ?? 0.0)),
         title: ScreenTitle(title: l.thoughtDay(widget.day))),
-      body: SafeArea(
-        child: ListView(
-          controller: _scroll,
-          padding: const EdgeInsets.all(Gap.l),
-          children: [
-            Text('«${t.quote}»',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontStyle: FontStyle.italic, height: 1.4)),
-            const SizedBox(height: Gap.s),
-            Text('— ${t.author}${t.source.isNotEmpty ? ', ${t.source}' : ''}',
-                style: const TextStyle(color: Palette.parchmentDim)),
-            const SizedBox(height: Gap.l),
-            StoryText(_fill(t.text), style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55)),
-            if (t.isOpen) ...[
-              const SizedBox(height: Gap.l),
-              Text(t.question, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Palette.accent)),
-            ],
-            const SizedBox(height: Gap.m),
-            TextField(
-              controller: _answer,
-              minLines: 3,
-              maxLines: 8,
-              decoration: InputDecoration(
-                labelText: l.answerLabel,
-                helperText: l.answerPrivate,
-                // Короткая фраза мельче и до двух строк: на узком экране не обрезается многоточием
-                helperMaxLines: 2,
-                helperStyle: const TextStyle(fontSize: 12, color: Palette.parchmentDim),
-                border: const OutlineInputBorder(),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: ChapterArtwork(
+                chapter: c.content.world.chapterAt(m.hero?.pos ?? 0.0),
+                route: true,
               ),
-              onChanged: (_) => setState(() => _saved = false),
             ),
-            const SizedBox(height: Gap.s),
-            FilledButton(
-              onPressed: _answer.text.trim().isEmpty
-                  ? null
-                  : () async {
-                      await c.saveAnswer(widget.day, _answer.text, open: t.isOpen);
-                      if (mounted) setState(() => _saved = true);
-                    },
-              child: Text(_saved ? l.answerSaved : l.answerSave),
+          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xB3071C20))),
+          SafeArea(
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.all(Gap.l),
+              children: [
+                Text('«${t.quote}»',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'serif', fontStyle: FontStyle.italic, height: 1.4)),
+                const SizedBox(height: Gap.s),
+                Text('— ${t.author}${t.source.isNotEmpty ? ', ${t.source}' : ''}',
+                    style: const TextStyle(color: Palette.parchmentDim)),
+                const SizedBox(height: Gap.l),
+                StoryText(_fill(t.text), style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55)),
+                if (t.isOpen) ...[
+                  const SizedBox(height: Gap.l),
+                  Text(t.question, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Palette.accent)),
+                ],
+                const SizedBox(height: Gap.m),
+                TextField(
+                  controller: _answer,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: InputDecoration(
+                    labelText: l.answerLabel,
+                    helperText: l.answerPrivate,
+                    // Короткая фраза мельче и до двух строк: на узком экране не обрезается многоточием
+                    helperMaxLines: 2,
+                    helperStyle: const TextStyle(fontSize: 12, color: Palette.parchmentDim),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() => _saved = false),
+                ),
+                const SizedBox(height: Gap.s),
+                FilledButton(
+                  onPressed: _answer.text.trim().isEmpty
+                      ? null
+                      : () async {
+                          await c.saveAnswer(widget.day, _answer.text, open: t.isOpen);
+                          if (mounted) setState(() => _saved = true);
+                        },
+                  child: Text(_saved ? l.answerSaved : l.answerSave),
+                ),
+                const SizedBox(height: Gap.l),
+                Text(l.thoughtLicense, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)),
+              ],
             ),
-            const SizedBox(height: Gap.l),
-            Text(l.thoughtLicense, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
