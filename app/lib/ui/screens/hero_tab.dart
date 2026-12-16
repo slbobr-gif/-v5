@@ -1060,14 +1060,16 @@ class _GearCell extends StatelessWidget {
         height: 92,
         selected: selected,
         line: gift ? Palette.zoneWild : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
-          child: Column(children: [
-            Expanded(child: Center(child: ItemIcon(id, size: 49, type: 'gear', dim: max > 0 && left <= 0))),
-            _SlotName(name),
-            if (count.isNotEmpty) Text(count, maxLines: 1, style: const TextStyle(fontSize: 9.5, color: Palette.parchmentDim)),
-          ]),
-        ),
+        child: Stack(children: [
+          Positioned.fill(child: Padding(
+            padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
+            child: Column(children: [
+              Expanded(child: Center(child: ItemIcon(id, size: 49, type: 'gear', dim: max > 0 && left <= 0))),
+              _SlotName(name),
+            ]),
+          )),
+          if (max > 0) Positioned(top: 3, left: 3, child: _UsesBadge('$left/$max')),
+        ]),
       ),
     );
   }
@@ -1117,15 +1119,36 @@ class _PackCell extends StatelessWidget {
               child: Column(children: [
                 Expanded(child: Center(child: ItemIcon(id, size: 49, type: type))),
                 _SlotName(name),
-                if (multi) Text(count, maxLines: 1, style: const TextStyle(color: Palette.parchmentDim, fontSize: 9.5)),
+
               ]),
             ),
           ),
+          if (multi) Positioned(top: 3, left: 3, child: _UsesBadge('$portions/$portionsMax')),
           if (hot) const Positioned(top: 3, right: 3, child: _HotBadge()),
         ]),
       ),
     );
   }
+}
+
+class _UsesBadge extends StatelessWidget {
+  const _UsesBadge(this.count);
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Palette.inkRaised,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(count, maxLines: 1, style: const TextStyle(
+          fontSize: 9.5, color: Palette.parchment, fontWeight: FontWeight.w600)),
+      ),
+    ),
+  );
 }
 
 class _EmptyCell extends StatelessWidget {
