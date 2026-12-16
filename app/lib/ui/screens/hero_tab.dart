@@ -383,7 +383,11 @@ class _HeroTabState extends ConsumerState<HeroTab> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               decoration: cardDecoration(radius: 14),
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
                 GestureDetector(
                   onTap: () => openCoinShop(context, ref, 'hero'),
                   child: _CoinsChip(coins: hero.coins, label: l.heroCoinsA11y(hero.coins)),
@@ -754,7 +758,7 @@ class _MatchesChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.local_fire_department, size: 16, color: n == 0 ? Palette.danger : Palette.ember),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(color: col, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text('$n', style: TextStyle(color: col, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -782,7 +786,7 @@ class _CoinsChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.toll, size: 16, color: Palette.coin),
           const SizedBox(width: 5),
-          Text(label,
+          Text('$coins',
               style: const TextStyle(color: Palette.parchment, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
