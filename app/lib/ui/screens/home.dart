@@ -439,7 +439,9 @@ class _PathTabState extends ConsumerState<PathTab> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: Gap.l),
         children: [
-          AppBar(
+          SizedBox(
+            height: 72 + MediaQuery.paddingOf(context).top,
+            child: AppBar(
         toolbarHeight: 72,
         flexibleSpace: ChapterArtwork(chapter: ch),
         title: ScreenTitle(kicker: l.homeHeroLine(day, ch), title: '${chapter['title']}'),
@@ -460,6 +462,7 @@ class _PathTabState extends ConsumerState<PathTab> {
           ),
           const SizedBox(width: Gap.xs),
         ],
+            ),
           ),
           const SizedBox(height: Gap.xs),
           // Без RefreshIndicator: обычная прокрутка (п. 10 заказа v5.3)
