@@ -901,7 +901,11 @@ class _TodayCard extends ConsumerWidget {
           Row(children: [
             Expanded(child: Text(l.homeTodayTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 19, height: 1.1, fontWeight: FontWeight.w700))),
             if (c.manualSteps().containsKey(today))
-              Flexible(child: Text(l.manualEditedMark, maxLines: 2, style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)))
+              Flexible(child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(l.manualEditedMark, maxLines: 2, textAlign: TextAlign.end,
+                  style: const TextStyle(color: Palette.parchmentDim, fontSize: 11)),
+              ))
             else if (c.canEditSteps(today))
               Flexible(child: Align(
                 alignment: Alignment.centerRight,
