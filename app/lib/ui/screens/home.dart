@@ -436,7 +436,10 @@ class _PathTabState extends ConsumerState<PathTab> {
     const side = EdgeInsets.symmetric(horizontal: 10);
     const spacing = SizedBox(height: 6);
     return Scaffold(
-      appBar: AppBar(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: Gap.l),
+        children: [
+          AppBar(
         toolbarHeight: 72,
         flexibleSpace: ChapterArtwork(chapter: ch),
         title: ScreenTitle(kicker: l.homeHeroLine(day, ch), title: '${chapter['title']}'),
@@ -457,11 +460,9 @@ class _PathTabState extends ConsumerState<PathTab> {
           ),
           const SizedBox(width: Gap.xs),
         ],
-      ),
-      // Без RefreshIndicator: обычная прокрутка (п. 10 заказа v5.3)
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(0, Gap.xs, 0, Gap.l),
-        children: [
+          ),
+          const SizedBox(height: Gap.xs),
+          // Без RefreshIndicator: обычная прокрутка (п. 10 заказа v5.3)
           if (stepsOff || noSource)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, Gap.s),
