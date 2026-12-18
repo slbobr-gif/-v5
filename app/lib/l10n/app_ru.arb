@@ -1601,7 +1601,7 @@
       }
     }
   },
-  "heroStoveReady": "Горелка · газ {left}/{max}\nМожно нагреть: {n} {n, plural, one{предмет} few{предмета} many{предметов} other{предмета}}",
+  "heroStoveReady": "Горелка · газ {left}/{max}\n{n} {n, plural, one{предмет, который можно нагреть} few{предмета, которые можно нагреть} many{предметов, которые можно нагреть} other{предмета, которые можно нагреть}}",
   "@heroStoveReady": {
     "placeholders": {
       "left": {
