@@ -497,8 +497,22 @@ class _OutcomeScreen extends ConsumerWidget {
     final statNames = {'satiety': l.statSatiety, 'water': l.statWater, 'warmth': l.statWarmth};
     o.stats.forEach((k, v) {
       if (v != 0) {
-        chips.add(chip(v > 0 ? Icons.arrow_upward : Icons.arrow_downward, '${statNames[k]} ${signed(v)}',
-            v > 0 ? Palette.accent : Palette.danger));
+        final asset = switch (k) {
+          'satiety' => 'vital_bowl',
+          'water' => 'vital_flask',
+          'warmth' => 'vital_lantern',
+          _ => null,
+        };
+        final color = v > 0 ? Palette.accent : Palette.danger;
+        chips.add(Chip(
+          avatar: asset == null
+              ? Icon(v > 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 16, color: color)
+              : Image.asset('assets/art/items/$asset.webp', width: 22, height: 22,
+                  fit: BoxFit.contain),
+          label: Text('${statNames[k] ?? k} ${signed(v)}', style: TextStyle(color: color)),
+          backgroundColor: Palette.chipBg,
+          side: const BorderSide(color: Palette.chipLine),
+        ));
       }
     });
     if (o.matches != 0) {
