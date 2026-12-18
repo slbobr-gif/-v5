@@ -635,9 +635,19 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       l.heroCells(n),
       if (hotNow) l.gearHot else if (heatable) l.heroHeatable,
     ].join(' · ');
-    final gains = <String>[
+    final gains = <Widget>[
       for (final k in statKeys)
-        if (eng.statGain(id, k) > 0) _gainText(l, k, eng.statGain(id, k).round()),
+        if (eng.statGain(id, k) > 0)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/art/items/${switch (k) {
+              'satiety' => 'vital_bowl',
+              'water' => 'vital_flask',
+              _ => 'vital_lantern',
+            }}.webp', width: 18, height: 18, fit: BoxFit.contain),
+            const SizedBox(width: 3),
+            Flexible(child: Text(_gainText(l, k, eng.statGain(id, k).round()),
+              style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w700))),
+          ]),
     ];
     final hotLine = heatable ? l.gearPerkHeat((eng.statGain(id, 'warmth') + heatV).round()) : null;
     final verb = type == 'drink' ? (p > 1 ? l.heroSip : l.heroDrink) : l.heroEat;
@@ -658,9 +668,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (gains.isNotEmpty)
-                  Text(gains.join(', '),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                  Wrap(alignment: WrapAlignment.end, spacing: 4, runSpacing: 2, children: gains),
                 if (hotLine != null)
                   Text(hotLine,
                       textAlign: TextAlign.end,
