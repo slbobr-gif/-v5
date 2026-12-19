@@ -27,6 +27,7 @@ import 'package:putnik/ui/screens/watch_help_screen.dart';
 import 'package:putnik/ui/screens/journeys_screen.dart';
 import 'package:putnik/engine/world.dart';
 import 'package:putnik/ui/theme/tokens.dart';
+import 'package:putnik/ui/widgets/item_icon.dart';
 
 class _FixtureController extends AppController {
   _FixtureController(this.fixture, this.date, this.day);
@@ -379,6 +380,43 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(names.length, 44);
+    // B3: actual ItemIcon asset selection, all documented gifts at three sizes.
+    const giftIds = <String>['amulet_leshy', 'twig_leshy', 'spruce_leshy', 'ball_yaga', 'thread_yaga', 'shell_vodyanoy', 'hook_vodyanoy', 'ember_domovoy', 'lapot_domovoy', 'venik_bannik', 'stone_bannik', 'bead_kikimora', 'kudel_kikimora', 'ear_poludnitsa', 'wreath_poludnitsa', 'ribbon_rusalka', 'pearl_rusalka', 'key_ovinnik', 'sheaf_ovinnik'];
+    final assets = await tester.runAsync(AssetIndex.load);
+    for (final id in giftIds) {
+      expect(assets, contains('assets/art/items/$id.svg'));
+    }
+    await tester.binding.setSurfaceSize(const Size(480, 1600));
+    final giftSheetKey = GlobalKey();
+    await tester.pumpWidget(MaterialApp(
+      theme: displayTheme,
+      home: RepaintBoundary(key: giftSheetKey, child: Scaffold(
+        backgroundColor: Palette.inkRaised,
+        body: Column(children: [
+          const Text('Gift ID / 32 / 48 / 64 dp'),
+          for (final id in giftIds)
+            SizedBox(height: 78, child: Row(children: [
+              Expanded(child: Text(id, style: const TextStyle(fontSize: 12))),
+              for (final size in [32.0, 48.0, 64.0])
+                SizedBox(width: 84, child: Center(child: ItemIcon(id, size: size))),
+            ])),
+        ]),
+      )),
+    ));
+    await settle();
+    expect(find.byType(ItemIcon), findsNWidgets(57));
+    expect(tester.takeException(), isNull);
+    final giftBoundary = giftSheetKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await giftBoundary.toImage(pixelRatio: 1);
+      try {
+        final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+        await File('build/design-evidence/gifts-32-48-64.png').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+      } finally { image.dispose(); }
+    });
+    names.add('gifts-32-48-64.png');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     // Small viewport checks on the real shell, with and without an active stop.
     for (final width in [320.0, 360.0]) {
       await tester.binding.setSurfaceSize(Size(width, 640));
