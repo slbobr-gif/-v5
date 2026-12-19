@@ -136,7 +136,121 @@ class SectionCard extends StatelessWidget {
   }
 }
 
+/// Светлая карточка только для выделенного акцента макетов (событие, рюкзак).
+class ParchmentPanel extends StatelessWidget {
+  const ParchmentPanel({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(9)});
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsets padding;
+  static const ink = Color(0xFF2C2419);
+  static const muted = Color(0xFF53422E);
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFFE4CCAA),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13),
+      side: const BorderSide(color: Color(0xFFBBA585))),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(onTap: onTap, child: Ink(
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFFF0DBBA), Color(0xFFD8B98F)])),
+      child: Padding(padding: padding, child: DefaultTextStyle.merge(
+        style: const TextStyle(color: ink, fontFamily: 'serif'), child: child)),
+    )),
+  );
+}
+
+/// Маленькие иллюстрации интерфейса — извлечённые из референса, без надписей.
+class ReferenceGlyph extends StatelessWidget {
+  const ReferenceGlyph(this.name, {super.key, this.size = 38});
+  final String name;
+  final double size;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: Image.asset('assets/art/ui/$name.webp', width: size, height: size,
+      fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
+  );
+}
+
 // ---------------------------------------------------------------- v5.3: единый стиль разделов
+
+/// Шесть реальных глав — две иллюстрации для каждой, без текста и игровых данных.
+String chapterArtworkPath(int chapter, {bool route = false}) {
+  final id = chapter.clamp(1, 6);
+  return 'assets/art/scenes/chapter_${id}_${route ? 'route' : 'header'}.webp';
+}
+
+class ChapterArtwork extends StatelessWidget {
+  const ChapterArtwork({super.key, required this.chapter, this.shade = true, this.route = false});
+  final int chapter;
+  final bool shade, route;
+  @override
+  Widget build(BuildContext context) {
+    return Stack(fit: StackFit.expand, children: [
+      const ColoredBox(color: Palette.ink),
+      Image.asset(chapterArtworkPath(chapter, route: route),
+        fit: BoxFit.cover,
+        alignment: route ? Alignment.topCenter : Alignment.centerRight,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Palette.ink)),
+      if (chapter == 1 && !route)
+        Align(alignment: Alignment.centerRight, child: FractionallySizedBox(
+          widthFactor: .68, heightFactor: 1,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => const LinearGradient(colors: [Colors.transparent, Colors.white, Colors.white],
+              stops: [0, .28, 1]).createShader(rect),
+            child: Image.asset('assets/art/scenes/chapter_1_city_header.webp',
+              fit: BoxFit.cover, alignment: Alignment.bottomCenter,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          ),
+        )),
+      if (shade && !route)
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.centerLeft, end: Alignment.centerRight,
+          colors: [Color(0x99071C20), Color(0x33071C20), Color(0x00071C20)],
+        ))),
+      DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: route
+          ? const [Color(0x00071C20), Color(0x22071C20), Palette.ink]
+          : const [Color(0x10071C20), Color(0x00071C20), Color(0xA6071C20)],
+        stops: route ? const [0, .28, .75] : const [0, .55, 1],
+      ))),
+    ]);
+  }
+}
+
+/// Общий пейзажный заголовок сюжетных и итоговых экранов.
+class ChapterSceneBanner extends StatelessWidget {
+  const ChapterSceneBanner({super.key, required this.chapter, required this.title, this.kicker, this.subtitle});
+  final int chapter;
+  final String title;
+  final String? kicker, subtitle;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(Gap.radius),
+    child: Stack(children: [
+      Positioned.fill(child: ChapterArtwork(chapter: chapter)),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 128),
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.m),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (kicker != null) Text(kicker!, style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.15, color: Palette.parchment)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(subtitle!, style: const TextStyle(color: Palette.parchment, fontSize: 12, height: 1.3)),
+            ],
+          ]),
+        ),
+      ),
+    ]),
+  );
+}
 
 /// Заголовок экрана в духе главной: маленькая строка сверху («Глава 1») и крупное название («Выход»).
 class ScreenTitle extends StatelessWidget {
@@ -156,7 +270,7 @@ class ScreenTitle extends StatelessWidget {
           Text(k, style: const TextStyle(fontSize: 12, color: Palette.parchmentDim, height: 1.1)),
         Text(
           title,
-          style: const TextStyle(fontSize: 20, color: Palette.parchment, height: 1.2),
+          style: const TextStyle(fontSize: 25, fontFamily: 'serif', fontWeight: FontWeight.w600, color: Palette.parchment, height: 1.2),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

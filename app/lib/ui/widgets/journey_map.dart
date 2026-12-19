@@ -13,12 +13,12 @@ import 'chapter_map.dart' show RouteLine;
 
 /// Цвета глав 1–6 на итоговой карте и в таблице глав.
 const chapterColors = <Color>[
-  Color(0xFF3FD6CC),
-  Color(0xFF7FC46A),
-  Color(0xFFE8C15A),
-  Color(0xFFE5855D),
-  Color(0xFFB07CE8),
-  Color(0xFF5BB5E8),
+  Color(0xFF83D6B6),
+  Color(0xFFA8BA81),
+  Color(0xFFD4C093),
+  Color(0xFFB8A18A),
+  Color(0xFF93A9A7),
+  Color(0xFFB3B7C7),
 ];
 
 /// Места, у которых подпись лучше слева (справа соседняя точка или море).
@@ -72,7 +72,7 @@ class _JourneyPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.translate(ox, oy);
     canvas.scale(k, k);
-    final water = Paint()..color = const Color(0xFF12324A);
+    final water = Paint()..color = Palette.sea;
     for (final p in line.water) {
       canvas.drawPath(p, water);
     }
@@ -80,11 +80,11 @@ class _JourneyPainter extends CustomPainter {
       final id = toI(c['id']);
       final path = line.chapterPath(w, id);
       if (id > upTo) {
-        _dashed(canvas, path, 2.4 / k, const Color(0xFF3A5068), 3 / k, 5 / k);
+        _dashed(canvas, path, 2.4 / k, Palette.chipLine, 3 / k, 5 / k);
         continue;
       }
       final hl = highlight;
-      final color = hl == null ? chapterColor(id) : (id == hl ? Palette.accent : const Color(0xFF56677A));
+      final color = hl == null ? chapterColor(id) : (id == hl ? Palette.accent : Palette.parchmentDim);
       final width = (hl != null && id == hl ? 4.2 : 3.2) / k;
       canvas.drawPath(
         path,
@@ -107,7 +107,7 @@ class _JourneyPainter extends CustomPainter {
       final p = line.at(pos);
       final o = Offset(ox + p.dx * k, oy + p.dy * k);
       canvas.drawCircle(o, 4.2, Paint()..color = Palette.ink);
-      canvas.drawCircle(o, 3.2, Paint()..color = reached ? Palette.parchment : const Color(0xFF3A5068));
+      canvas.drawCircle(o, 3.2, Paint()..color = reached ? Palette.parchment : Palette.chipLine);
       if (!labels) continue;
       final tp = TextPainter(
         text: TextSpan(

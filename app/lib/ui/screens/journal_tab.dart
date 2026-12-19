@@ -13,6 +13,10 @@ import '../../engine/world.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/item_icon.dart';
+import '../widgets/spirit_card.dart';
+import '../widgets/stop_banner.dart';
+import 'stop_screens.dart';
 import '../widgets/glass_paint.dart';
 import 'journeys_screen.dart';
 import 'notebook_screen.dart';
@@ -312,6 +316,8 @@ class _JournalTabState extends ConsumerState<JournalTab> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 72,
+        flexibleSpace: ChapterArtwork(chapter: content.world.chapterAt(hero.pos)),
         title: ScreenTitle(
           kicker: l.journalKicker(content.world.chapterAt(hero.pos), v.today),
           title: l.journalTitle,
@@ -339,6 +345,9 @@ class _JournalTabState extends ConsumerState<JournalTab> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (hero.stop != null)
+            Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 5), child: JourneyStopBanner(
+              onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StopScreen())))),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: Row(
@@ -369,6 +378,24 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                 _FilterButton(label: l.journalFilterMore, on: _advOn, onTap: () => _openFilter(l)),
               ],
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 40)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotebookScreen())),
+                icon: const Icon(Icons.menu_book_outlined, size: 17),
+                label: Text(l.nbOpen, maxLines: 2, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', fontSize: 12)),
+              )),
+              const SizedBox(width: 6),
+              Expanded(child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 40)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotebookScreen(initial: 'thoughts'))),
+                icon: const ReferenceGlyph('thought_feather', size: 23),
+                label: Text(l.nbThoughts, maxLines: 2, style: const TextStyle(fontFamily: 'serif', fontSize: 12)),
+              )),
+            ]),
           ),
           if (_tab == 'chains' && _chain == null && v.chainList.isNotEmpty)
             SizedBox(
@@ -480,15 +507,21 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                             );
                           } else {
                             final r = it.row!;
+                            final event = content.world.eventsById[r.eventId];
+                            final chapter = content.world.chapterAt(r.km == null ? hero.pos : r.km! * 1000);
+                            final itemId = r.entry?.data['item'];
                             body = _RowCard(
                               row: r,
+                              chapter: chapter,
+                              event: event,
+                              itemId: itemId is String && content.items.containsKey(itemId) ? itemId : null,
                               title: titles[r.id] ?? '',
                               sub: r.kind == JKind.thought
                                   ? (c.thoughtLocked(r.thoughtDay ?? r.day)
                                       ? l.thoughtLockedTitle(c.thoughtNumber(r.thoughtDay ?? r.day))
                                       : '«${c.content.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
-                                  : (r.choice == null ? null : '«${r.choice}»'),
-                              meta: r.kind == JKind.thought ? '' : _meta(l, r),
+                                  : (r.outcome.isNotEmpty ? r.outcome : (r.choice == null ? null : '«${r.choice}»')),
+                              meta: r.kind == JKind.thought || r.km == null ? '' : '${_km.format(r.km!)} ${l.statKm}',
                               isNew: _isNew(r),
                               newLabel: l.journalNewDot,
                               selected: _sel == r.id,
@@ -932,7 +965,7 @@ class _DayHeader extends StatelessWidget {
       if (day.steps > 0) l.journalDaySteps(_num.format(day.steps)) + (manual ? ' ✎' : ''),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 0, 4),
+      padding: const EdgeInsets.fromLTRB(4, 9, 0, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -940,7 +973,7 @@ class _DayHeader extends StatelessWidget {
             children: [
               Text(
                 day.day == today ? l.journalDayToday(day.day) : l.thoughtDay(day.day),
-                style: const TextStyle(color: Palette.parchment, fontSize: 13.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(width: Gap.s),
               Expanded(
@@ -958,7 +991,8 @@ class _DayHeader extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(44, 36), visualDensity: VisualDensity.compact),
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 14),
                 label: Text(editLabel, style: const TextStyle(fontSize: 12)),
@@ -976,9 +1010,29 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
+/// Presentation only: use the real log kind, never infer an event outcome.
+IconData journalEntryIcon(JKind kind, String? entryKind) {
+  if (entryKind == 'place') return Icons.place_outlined;
+  if (entryKind == 'night' || entryKind == 'camp') return Icons.nights_stay_outlined;
+  if (entryKind == 'cold') return Icons.local_fire_department_outlined;
+  return switch (kind) {
+    JKind.story => Icons.directions_walk,
+    JKind.random => Icons.auto_awesome_outlined,
+    JKind.spirit => Icons.forest_outlined,
+    JKind.quest => Icons.flag_outlined,
+    JKind.item => Icons.inventory_2_outlined,
+    JKind.death => Icons.warning_amber_rounded,
+    JKind.thought => Icons.menu_book_outlined,
+    JKind.camp => Icons.local_fire_department_outlined,
+  };
+}
+
 class _RowCard extends StatelessWidget {
   const _RowCard({
     required this.row,
+    required this.chapter,
+    this.event,
+    this.itemId,
     required this.title,
     required this.sub,
     required this.meta,
@@ -990,6 +1044,9 @@ class _RowCard extends StatelessWidget {
   });
 
   final JRow row;
+  final int chapter;
+  final Json? event;
+  final String? itemId;
   final String title;
   final String? sub;
   final String meta;
@@ -1003,81 +1060,61 @@ class _RowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final death = row.kind == JKind.death;
     final s = sub;
+    final spirit = row.kind == JKind.spirit && event != null;
+    final glyph = row.kind == JKind.thought
+      ? const ReferenceGlyph('thought_feather', size: 32)
+      : spirit
+        ? FallbackArt(candidates: eventArtCandidates(event!), width: 34, height: 34, fit: BoxFit.contain)
+        : itemId != null
+          ? ItemIcon(itemId!, size: 33)
+          : row.entry?.kind == 'event' && row.kind == JKind.story
+            ? const ReferenceGlyph('event_book', size: 32)
+            : Icon(journalEntryIcon(row.kind, row.entry?.kind),
+                color: death ? Palette.coralLine : Palette.parchment, size: 23);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Opacity(
-        opacity: dim ? 0.35 : 1.0,
-        child: Material(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Opacity(opacity: dim ? .35 : 1, child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        if (row.entry != null) ...[
+          SizedBox(width: 37, child: Text(_time.format(DateTime.fromMillisecondsSinceEpoch(row.t)),
+            textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', fontSize: 10, color: Palette.parchmentDim))),
+          Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle, color: journalKindColor(row.kind))),
+          const SizedBox(width: 4),
+        ],
+        Expanded(child: Material(
           color: Palette.inkRaised,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected ? Palette.accent : (death ? alpha(Palette.coralLine, 0.6) : Palette.inkHigh),
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-                child: Row(
-                  children: [
-                    _Mark(color: journalKindColor(row.kind), size: 16),
-                    const SizedBox(width: Gap.s),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: death ? Palette.coralLine : Palette.parchment,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              if (isNew)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: Semantics(label: newLabel, child: const _NewDot()),
-                                ),
-                            ],
-                          ),
-                          if (s != null)
-                            Text(
-                              s,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Palette.parchmentDim,
-                                fontSize: 12,
-                                fontStyle: row.kind == JKind.thought ? FontStyle.italic : FontStyle.normal,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(width: Gap.s),
-                      Text(meta, style: const TextStyle(color: Palette.parchmentDim, fontSize: 10.5)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: selected ? Palette.accent : (death ? Palette.coralLine : Palette.chipLine))),
+          child: InkWell(onTap: onTap, child: Stack(children: [
+            Positioned.fill(child: ChapterArtwork(chapter: chapter, route: true, shade: false)),
+            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              colors: [Color(0xF2071C20), Color(0xE6071C20), Color(0x80071C20)], stops: [0, .60, 1])))),
+            ConstrainedBox(constraints: const BoxConstraints(minHeight: 47), child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 5, 6, 5), child: Row(children: [
+                Container(width: 35, height: 35, decoration: BoxDecoration(
+                  color: Palette.ink.withAlpha(180), borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: journalKindColor(row.kind).withAlpha(135))), child: Center(child: glyph)),
+                const SizedBox(width: 6),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'serif', fontSize: 13.5, height: 1.13, fontWeight: FontWeight.w700,
+                        color: death ? Palette.coralLine : Palette.parchment))),
+                    if (isNew) Padding(padding: const EdgeInsets.only(left: 5), child: Semantics(label: newLabel, child: const _NewDot())),
+                  ]),
+                  if (s != null) Text(s, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, height: 1.2, color: Palette.parchmentDim,
+                      fontStyle: row.kind == JKind.thought ? FontStyle.italic : FontStyle.normal)),
+                  if (meta.isNotEmpty && row.km != null)
+                    Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 9.5, color: Palette.parchmentDim)),
+                ])),
+                const Icon(Icons.chevron_right, size: 15, color: Palette.parchmentDim),
+              ]),
+            )),
+          ])),
+        )),
+      ])),
     );
   }
 }
