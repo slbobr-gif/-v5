@@ -382,7 +382,7 @@ void main() {
     expect(names.length, 44);
     // B3: actual ItemIcon asset selection, all documented gifts at three sizes.
     const giftIds = <String>['amulet_leshy', 'twig_leshy', 'spruce_leshy', 'ball_yaga', 'thread_yaga', 'shell_vodyanoy', 'hook_vodyanoy', 'ember_domovoy', 'lapot_domovoy', 'venik_bannik', 'stone_bannik', 'bead_kikimora', 'kudel_kikimora', 'ear_poludnitsa', 'wreath_poludnitsa', 'ribbon_rusalka', 'pearl_rusalka', 'key_ovinnik', 'sheaf_ovinnik'];
-    final assets = await tester.runAsync(AssetIndex.load);
+    final assets = (await tester.runAsync(AssetIndex.load))!;
     for (final id in giftIds) {
       expect(assets, contains('assets/art/items/$id.svg'));
     }
@@ -417,6 +417,49 @@ void main() {
     names.add('gifts-32-48-64.png');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    // B5: inventory of every real item, including the actual renderer at slot size.
+    final itemIds = w.items.keys.toList()..sort();
+    final audit = <String>[];
+    for (final id in itemIds) {
+      final svg = 'assets/art/items/$id.svg';
+      final webp = 'assets/art/items/$id.webp';
+      audit.add('$id | SVG: ${assets.contains(svg)} | WebP: ${assets.contains(webp)}');
+    }
+    await tester.binding.setSurfaceSize(const Size(480, 900));
+    for (var start = 0; start < itemIds.length; start += 24) {
+      final page = itemIds.skip(start).take(24).toList();
+      final key = GlobalKey();
+      await tester.pumpWidget(MaterialApp(theme: displayTheme,
+        home: RepaintBoundary(key: key, child: Scaffold(
+          backgroundColor: Palette.inkRaised,
+          body: GridView.count(crossAxisCount: 4, childAspectRatio: 1,
+            children: [
+              for (final id in page)
+                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  ItemIcon(id, size: 48, type: w.itemType(id)),
+                  Text(id, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10)),
+                ]),
+            ]),
+        )),
+      ));
+      await settle();
+      expect(find.byType(ItemIcon), findsNWidgets(page.length));
+      expect(tester.takeException(), isNull);
+      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final name = 'items-audit-${start ~/ 24 + 1}.png';
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('build/design-evidence/$name').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally { image.dispose(); }
+      });
+      names.add(name);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    await tester.runAsync(() => File('build/design-evidence/items-audit.txt').writeAsString(audit.join('\n')));
+    names.add('items-audit.txt');
     // Small viewport checks on the real shell, with and without an active stop.
     for (final width in [320.0, 360.0]) {
       await tester.binding.setSurfaceSize(Size(width, 640));
