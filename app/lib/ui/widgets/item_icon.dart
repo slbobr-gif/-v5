@@ -60,7 +60,7 @@ class FallbackArt extends StatelessWidget {
   Widget _build(Set<String> have) {
     final paths = <String>[
       for (final candidate in candidates) ...[
-        if (candidate.endsWith('.svg') && have.contains('${candidate.substring(0, candidate.length - 4)}.webp'))
+        if (candidate != 'assets/art/items/trekking_poles.svg' && candidate.endsWith('.svg') && have.contains('${candidate.substring(0, candidate.length - 4)}.webp'))
           '${candidate.substring(0, candidate.length - 4)}.webp',
         candidate,
       ],
