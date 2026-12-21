@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/gift_button.dart';
 import '../widgets/item_icon.dart';
 import '../widgets/spirit_card.dart';
+import '../widgets/vessels.dart';
 import 'chapter_end_flow.dart';
 import 'coin_shop_screen.dart';
 import 'finale_flow.dart';
@@ -497,18 +498,12 @@ class _OutcomeScreen extends ConsumerWidget {
     final statNames = {'satiety': l.statSatiety, 'water': l.statWater, 'warmth': l.statWarmth};
     o.stats.forEach((k, v) {
       if (v != 0) {
-        final asset = switch (k) {
-          'satiety' => 'vital_bowl',
-          'water' => 'vital_flask',
-          'warmth' => 'vital_lantern',
-          _ => null,
-        };
+        final knownStat = statNames.containsKey(k);
         final color = v > 0 ? Palette.accent : Palette.danger;
         chips.add(Chip(
-          avatar: asset == null
+          avatar: !knownStat
               ? Icon(v > 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 16, color: color)
-              : Image.asset('assets/art/items/$asset.webp', width: 22, height: 22,
-                  fit: BoxFit.contain),
+              : JourneyVitalIcon(kind: k),
           label: Text('${statNames[k] ?? k} ${signed(v)}', style: TextStyle(color: color)),
           backgroundColor: Palette.chipBg,
           side: const BorderSide(color: Palette.chipLine),
