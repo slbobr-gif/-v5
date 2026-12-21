@@ -78,20 +78,22 @@ class JourneySceneArt extends StatelessWidget {
     Widget region() => ChapterArtwork(chapter: chapter, route: true, shade: false);
     return SizedBox(width: double.infinity, height: height,
       child: Stack(fit: StackFit.expand, children: [
-        region(),
-        if (!hasSpirit && path != null)
-          Image.asset(path, fit: BoxFit.cover, alignment: Alignment.center,
-            errorBuilder: (_, __, ___) => region()),
         if (hasSpirit || (!generic && path == null))
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ColoredBox(
+            color: Palette.ink,
             child: FallbackArt(
               candidates: event == null
                 ? ['assets/art/scenes/$art.svg']
                 : eventArtCandidates(event!),
               fit: BoxFit.contain,
+              fallback: region(),
             ),
-          ),
+          )
+        else if (path != null)
+          Image.asset(path, fit: BoxFit.cover, alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => region())
+        else
+          region(),
         if (!hasSpirit && art == 'night')
           const ColoredBox(color: Color(0xB0061729)),
         const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
