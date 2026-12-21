@@ -479,6 +479,19 @@ class JourneyVitalTile extends StatelessWidget {
   }
 }
 
+/// Shared artwork for signed stat changes; the amount is shown separately.
+class JourneyVitalIcon extends StatelessWidget {
+  const JourneyVitalIcon({super.key, required this.kind, this.size = 22});
+  final String kind;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: _VitalArtwork(kind: kind, level: 1),
+  );
+}
+
 /// Исходная графика макетов; одинаковые ресурсы на обеих вкладках.
 class _VitalArtwork extends StatelessWidget {
   const _VitalArtwork({required this.kind, required this.level});
