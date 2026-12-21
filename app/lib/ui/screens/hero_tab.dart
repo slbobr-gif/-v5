@@ -639,11 +639,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       for (final k in statKeys)
         if (eng.statGain(id, k) > 0)
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/art/items/${switch (k) {
-              'satiety' => 'vital_bowl',
-              'water' => 'vital_flask',
-              _ => 'vital_lantern',
-            }}.webp', width: 18, height: 18, fit: BoxFit.contain),
+            JourneyVitalIcon(kind: k, size: 18),
             const SizedBox(width: 3),
             Flexible(child: Text(_gainText(l, k, eng.statGain(id, k).round()),
               style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w700))),
