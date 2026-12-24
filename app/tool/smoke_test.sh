@@ -9,6 +9,19 @@ PKG=ru.putnik.app
 summary() { echo "$1" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"; }
 
 adb wait-for-device
+# Provenance for independent acceptance: checkout, exact APK and actual device.
+{
+  printf "checkout_sha=%s\n" "$(git rev-parse HEAD)"
+  printf "github_sha=%s\n" "${GITHUB_SHA:-unknown}"
+  printf "run_id=%s\n" "${GITHUB_RUN_ID:-local}"
+  printf "scenario=production_apk_launch_only\n"
+  sha256sum "$APK"
+  adb shell getprop ro.build.version.release
+  adb shell getprop ro.build.version.sdk
+  adb shell getprop ro.product.model
+  adb shell wm size
+  adb shell wm density
+} > "$OUT/provenance.txt" 2>&1
 adb shell settings put global window_animation_scale 0 || true
 adb install -r "$APK" > "$OUT/install.txt" 2>&1
 INSTALL_RC=$?
@@ -22,7 +35,14 @@ fi
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 30
-adb exec-out screencap -p > "$OUT/screen.png" || true
+if ! adb exec-out screencap -p > "$OUT/screen.png" || [ ! -s "$OUT/screen.png" ]; then
+  summary "## ❌ Не получен снимок Android"
+  exit 1
+fi
+# UI hierarchy helps locate real onboarding controls for subsequent scenario automation.
+# Some Flutter views expose limited semantics; absence is diagnostic, not acceptance.
+adb shell uiautomator dump /sdcard/putnik-smoke.xml > "$OUT/ui-dump.txt" 2>&1 && adb pull /sdcard/putnik-smoke.xml "$OUT/ui.xml" >> "$OUT/ui-dump.txt" 2>&1 || true
+adb shell dumpsys package "$PKG" | grep -E "versionCode=|versionName=" > "$OUT/package-version.txt" || true
 PID="$(adb shell pidof "$PKG" | tr -d '\r')"
 adb logcat -d > "$OUT/logcat.txt"
 FOCUS="$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 | tr -d '\r')"
