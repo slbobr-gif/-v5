@@ -22,6 +22,36 @@ adb wait-for-device
   adb shell wm size
   adb shell wm density
 } > "$OUT/provenance.txt" 2>&1
+# GitHub PR runs build the synthetic merge commit, not necessarily the branch tip.
+# Validate the actual checkout against the event and both merge parents.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  checkout="$(git rev-parse HEAD)"
+  if [ "$checkout" != "${GITHUB_SHA:-}" ]; then
+    summary "## ❌ Checkout SHA differs from workflow SHA"
+    exit 1
+  fi
+  if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+    if ! python3 - "$GITHUB_EVENT_PATH" "$checkout" >> "$OUT/provenance.txt" <<'PY'
+import json, subprocess, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    pr = json.load(f)["pull_request"]
+head, base = pr["head"]["sha"], pr["base"]["sha"]
+parents = subprocess.check_output(
+    ["git", "cat-file", "-p", sys.argv[2]], text=True
+).split("\n\n", 1)[0].splitlines()
+parents = [line.split()[1] for line in parents if line.startswith("parent ")]
+print("pr_head_sha=" + head)
+print("pr_base_sha=" + base)
+print("merge_parents=" + ",".join(parents))
+if parents != [base, head]:
+    raise SystemExit("Unexpected PR merge parents")
+PY
+    then
+      summary "## ❌ PR merge provenance mismatch"
+      exit 1
+    fi
+  fi
+fi
 adb shell settings put global window_animation_scale 0 || true
 adb install -r "$APK" > "$OUT/install.txt" 2>&1
 INSTALL_RC=$?
