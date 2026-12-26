@@ -138,7 +138,9 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
     final seen = _seen(m, _cat);
     final (n, of) = counts[_cat]!;
     return Scaffold(
-      appBar: AppBar(title: ScreenTitle(kicker: l.nbKicker(seenAll, total), title: l.nbTitle)),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: content.world.chapterAt(m.hero?.pos ?? 0.0)),
+        title: ScreenTitle(kicker: l.nbKicker(seenAll, total), title: l.nbTitle)),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

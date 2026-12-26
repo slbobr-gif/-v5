@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/gift_button.dart';
 import '../widgets/item_icon.dart';
 import '../widgets/spirit_card.dart';
+import '../widgets/vessels.dart';
 import 'chapter_end_flow.dart';
 import 'coin_shop_screen.dart';
 import 'finale_flow.dart';
@@ -36,6 +37,7 @@ class _StopScreenState extends ConsumerState<StopScreen> {
   String? _outcomeTitle;
   String? _outcomeArt;
   bool _outcomeSpirit = false;
+  Json? _outcomeEvent;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +48,7 @@ class _StopScreenState extends ConsumerState<StopScreen> {
         title: _outcomeTitle ?? '',
         art: _outcomeArt ?? 'road',
         music: _outcomeSpirit ? 'spirits' : null,
+        event: _outcomeEvent,
         outcome: _outcome!,
         onNext: () async {
           final o = _outcome;
@@ -68,11 +71,12 @@ class _StopScreenState extends ConsumerState<StopScreen> {
     switch (st['type']) {
       case 'event':
         return _EventScreen(
-          onOutcome: (o, title, art, spirit) => setState(() {
+          onOutcome: (o, title, art, spirit, event) => setState(() {
             _outcome = o;
             _outcomeTitle = title;
             _outcomeArt = art;
             _outcomeSpirit = spirit;
+            _outcomeEvent = event;
           }),
         );
       case 'place':
@@ -120,7 +124,7 @@ String _toneLabel(AppLocalizations l, String tone) => switch (tone) {
 class _EventScreen extends ConsumerStatefulWidget {
   const _EventScreen({required this.onOutcome});
   /// Итог выбора: текст, заголовок, картинка, встреча ли это с духом (для музыки).
-  final void Function(OutcomeView, String, String, bool) onOutcome;
+  final void Function(OutcomeView, String, String, bool, Json) onOutcome;
 
   @override
   ConsumerState<_EventScreen> createState() => _EventScreenState();
@@ -186,9 +190,10 @@ class _EventScreenState extends ConsumerState<_EventScreen> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: 220,
+              expandedHeight: usesPaintedSpirit(ev) ? 330 : 220,
               pinned: true,
-              flexibleSpace: FlexibleSpaceBar(background: SpiritArt(event: ev)),
+              flexibleSpace: FlexibleSpaceBar(background: JourneySceneArt(
+                chapter: m.content!.world.chapterAt(m.hero!.pos), art: art, event: ev)),
             ),
             SliverPadding(
               padding: _listPadding(context),
@@ -197,7 +202,7 @@ class _EventScreenState extends ConsumerState<_EventScreen> {
                   Text(kindLabel.toUpperCase(),
                       style: const TextStyle(color: Palette.accent, fontSize: 12, letterSpacing: 1.5)),
                   const SizedBox(height: Gap.xs),
-                  Text('${ev['title']}', style: Theme.of(context).textTheme.headlineSmall),
+                  Text('${ev['title']}', style: const TextStyle(fontFamily: 'serif', fontSize: 26, height: 1.2, color: Palette.parchment)),
                   const SizedBox(height: Gap.m),
                   StoryText('${ev['text']}'),
                   const SizedBox(height: Gap.l),
@@ -244,7 +249,7 @@ class _EventScreenState extends ConsumerState<_EventScreen> {
                       requirement: _requirementText(l, c, eng, choices[i]),
                       onTap: () {
                         final o = c.choose('${choices[i]['id']}');
-                        if (o != null) widget.onOutcome(o, '${ev['title']}', art, ev['kind'] == 'creature');
+                        if (o != null) widget.onOutcome(o, '${ev['title']}', art, ev['kind'] == 'creature', ev);
                       },
                     ),
                     const SizedBox(height: Gap.s),
@@ -465,10 +470,11 @@ class _ItemChips extends ConsumerWidget {
 
 class _OutcomeScreen extends ConsumerWidget {
   const _OutcomeScreen(
-      {required this.title, required this.art, required this.outcome, required this.onNext, this.sound = '', this.music});
+      {required this.title, required this.art, required this.outcome, required this.onNext, this.sound = '', this.music, this.event});
 
   final String title;
   final String art;
+  final Json? event;
   /// Звук экрана: '' — по картинке, null — тишина (25.11).
   final String? sound;
   /// Музыка экрана (27.11): spirits после встречи с духом, иначе null.
@@ -492,8 +498,16 @@ class _OutcomeScreen extends ConsumerWidget {
     final statNames = {'satiety': l.statSatiety, 'water': l.statWater, 'warmth': l.statWarmth};
     o.stats.forEach((k, v) {
       if (v != 0) {
-        chips.add(chip(v > 0 ? Icons.arrow_upward : Icons.arrow_downward, '${statNames[k]} ${signed(v)}',
-            v > 0 ? Palette.accent : Palette.danger));
+        final knownStat = statNames.containsKey(k);
+        final color = v > 0 ? Palette.accent : Palette.danger;
+        chips.add(Chip(
+          avatar: !knownStat
+              ? Icon(v > 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 16, color: color)
+              : JourneyVitalIcon(kind: k),
+          label: Text('${statNames[k] ?? k} ${signed(v)}', style: TextStyle(color: color)),
+          backgroundColor: Palette.chipBg,
+          side: const BorderSide(color: Palette.chipLine),
+        ));
       }
     });
     if (o.matches != 0) {
@@ -513,10 +527,10 @@ class _OutcomeScreen extends ConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Gap.radius),
-              child: Art('assets/art/scenes/$art.svg', height: 140),
+              child: JourneySceneArt(chapter: m0.content!.world.chapterAt(m0.hero!.pos), art: art, event: event, height: event != null && usesPaintedSpirit(event!) ? 300 : 176),
             ),
             const SizedBox(height: Gap.m),
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.2, color: Palette.parchment)),
             const SizedBox(height: Gap.m),
             StoryText(o.text),
             const SizedBox(height: Gap.m),
@@ -586,14 +600,14 @@ class _PlaceScreen extends ConsumerWidget {
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            flexibleSpace: FlexibleSpaceBar(background: Art('assets/art/scenes/$art.svg')),
+            flexibleSpace: FlexibleSpaceBar(background: JourneySceneArt(chapter: eng.w.chapterAt(m.hero!.pos), art: art, placeId: '${st['place']}')),
           ),
           SliverPadding(
             padding: _listPadding(context),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 Text(l.stopPlace.toUpperCase(), style: const TextStyle(color: Palette.accent, fontSize: 12, letterSpacing: 1.5)),
-                Text('${place['name']}', style: Theme.of(context).textTheme.headlineSmall),
+                Text('${place['name']}', style: const TextStyle(fontFamily: 'serif', fontSize: 26, height: 1.2, color: Palette.parchment)),
                 const SizedBox(height: Gap.s),
                 StoryText(desc),
                 const SizedBox(height: Gap.s),
@@ -613,7 +627,7 @@ class _PlaceScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: Gap.l),
                 Row(children: [
-                  Expanded(child: Text(l.market, style: Theme.of(context).textTheme.titleMedium)),
+                  Expanded(child: Text(l.market, style: const TextStyle(fontFamily: 'serif', fontSize: 20, color: Palette.parchment))),
                   const Icon(Icons.toll, color: Palette.coin, size: 18),
                   const SizedBox(width: 4),
                   Text('${m.hero!.coins}'),
@@ -783,8 +797,9 @@ class _OfferRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: Gap.s),
       child: Row(
         children: [
-          ItemIcon(id, size: 40, type: type),
-          const SizedBox(width: Gap.s + 4),
+          Container(width: 56, height: 56, decoration: cardDecoration(radius: 12),
+            child: Center(child: ItemIcon(id, size: 48, type: type))),
+          const SizedBox(width: Gap.s),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -799,9 +814,11 @@ class _OfferRow extends StatelessWidget {
           ),
           const SizedBox(width: Gap.s),
           FilledButton.tonal(
-            style: FilledButton.styleFrom(minimumSize: const Size(72, 40)),
+            style: FilledButton.styleFrom(minimumSize: const Size(58, 44), padding: const EdgeInsets.symmetric(horizontal: 7)),
             onPressed: blocker == null ? onBuy : null,
-            child: Text('$price'),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.toll, size: 15), const SizedBox(width: 4), Text('$price'),
+            ]),
           ),
         ],
       ),
@@ -958,10 +975,10 @@ class _DeathScreen extends ConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Gap.radius),
-              child: const Art('assets/art/scenes/night.svg', height: 180),
+              child: JourneySceneArt(chapter: m.content!.world.chapterAt(m.hero!.pos), art: 'night', height: 180),
             ),
             const SizedBox(height: Gap.l),
-            Text(l.deathTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l.deathTitle, style: const TextStyle(fontFamily: 'serif', fontSize: 26, height: 1.2, color: Palette.parchment)),
             const SizedBox(height: Gap.m),
             StoryText(cause),
             const SizedBox(height: Gap.m),
