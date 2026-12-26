@@ -14,7 +14,7 @@ adb wait-for-device
   printf "checkout_sha=%s\n" "$(git rev-parse HEAD)"
   printf "github_sha=%s\n" "${GITHUB_SHA:-unknown}"
   printf "run_id=%s\n" "${GITHUB_RUN_ID:-local}"
-  printf "scenario=production_apk_launch_only\n"
+  printf "scenario=production_apk_prologue_rules_profile\n"
   sha256sum "$APK"
   adb shell getprop ro.build.version.release
   adb shell getprop ro.build.version.sdk
@@ -128,13 +128,59 @@ PY
   fi
   adb exec-out screencap -p > "$OUT/prologue-$page.png" || exit 1
   [ -s "$OUT/prologue-$page.png" ] || exit 1
-  # The fifth page is captured before leaving the prologue.
-  if [ "$page" -lt 5 ]; then
-    read -r x y <<< "$coords"
-    adb shell input tap "$x" "$y" || exit 1
-    sleep 2
-  fi
+  read -r x y <<< "$coords"
+  adb shell input tap "$x" "$y" || exit 1
+  sleep 2
 done
 summary "## ✅ Проверены пять страниц пролога на установленном APK"
+
+# Continue through the six real rules slides, then verify arrival at profile.
+for page in 1 2 3 4 5 6; do
+  adb shell uiautomator dump /sdcard/putnik-rules.xml > "$OUT/rules-$page-dump.txt" 2>&1 || exit 1
+  adb pull /sdcard/putnik-rules.xml "$OUT/rules-$page.xml" >> "$OUT/rules-$page-dump.txt" 2>&1 || exit 1
+  if ! coords="$(python3 - "$OUT/rules-$page.xml" "$page" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+page = int(sys.argv[2])
+def labels(n):
+    return [n.get("text", ""), n.get("content-desc", "")]
+counter = f"Слайд {page} из 6"
+if not any(counter in label.splitlines() for n in nodes for label in labels(n)):
+    raise SystemExit(f"Missing rules counter: {counter}")
+target = "Собраться в путь" if page == 6 else "Дальше"
+buttons = [n for n in nodes if target in labels(n)
+           and n.get("enabled") == "true" and n.get("clickable") == "true"]
+if len(buttons) != 1:
+    raise SystemExit(f"Expected one enabled {target}, found {len(buttons)}")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", buttons[0].get("bounds", "")))
+if x2 <= x1 or y2 <= y1:
+    raise SystemExit("Empty button bounds")
+print((x1+x2)//2, (y1+y2)//2)
+PY
+)"; then
+    summary "## ❌ Не подтверждён слайд правил $page"
+    exit 1
+  fi
+  adb exec-out screencap -p > "$OUT/rules-$page.png" || exit 1
+  [ -s "$OUT/rules-$page.png" ] || exit 1
+  read -r x y <<< "$coords"
+  adb shell input tap "$x" "$y" || exit 1
+  sleep 2
+done
+adb shell uiautomator dump /sdcard/putnik-profile.xml > "$OUT/profile-dump.txt" 2>&1 || exit 1
+adb pull /sdcard/putnik-profile.xml "$OUT/profile.xml" >> "$OUT/profile-dump.txt" 2>&1 || exit 1
+python3 - "$OUT/profile.xml" <<'PY' || exit 1
+import sys, xml.etree.ElementTree as ET
+assert any("Как тебя зовут?" in (n.get("text"), n.get("content-desc"))
+           for n in ET.parse(sys.argv[1]).iter("node")), "Profile screen not reached"
+PY
+adb exec-out screencap -p > "$OUT/profile.png" || exit 1
+[ -s "$OUT/profile.png" ] || exit 1
+adb logcat -d > "$OUT/logcat-after-onboarding.txt" || exit 1
+if grep -q "FATAL EXCEPTION\|Fatal signal" "$OUT/logcat-after-onboarding.txt" || [ -z "$(adb shell pidof "$PKG")" ]; then
+  summary "## ❌ Crash during onboarding"
+  exit 1
+fi
+summary "## ✅ Проверены шесть слайдов правил и переход к профилю"
 
 exit 0
