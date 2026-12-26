@@ -3,6 +3,16 @@
 // Controlled renderer fixture, not a production APK or a played game.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:putnik/app/app_controller.dart';
+import 'package:putnik/app/ui_flags.dart';
+import 'package:putnik/data/content_repository.dart';
+import 'package:putnik/data/storage.dart';
+import 'package:putnik/engine/state.dart';
+import 'package:putnik/engine/engine.dart';
+import 'package:putnik/l10n/app_localizations.dart';
+import 'package:putnik/ui/screens/home.dart';
+import 'package:putnik/ui/screens/hero_tab.dart';
 import 'package:putnik/ui/theme/tokens.dart';
 import 'package:putnik/ui/widgets/item_icon.dart';
 
@@ -29,8 +39,67 @@ Future<void> main() async {
   }
   runApp(MaterialApp(
     theme: buildTheme(),
+    locale: const Locale('ru'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: const _Evidence(),
   ));
+}
+
+class _FixtureController extends AppController {
+  _FixtureController(this.fixture, this.date);
+  final AppModel fixture;
+  final String date;
+  @override
+  AppModel build() => fixture;
+  @override
+  String get today => date;
+  @override
+  int journeyDay() => 5;
+  @override
+  void screen(String name) {}
+}
+
+class _FixtureFlags extends UiFlagsController {
+  @override
+  UiFlags build() => UiFlags(loaded: true, introDone: true, firstStepDone: true,
+    tourDone: true, tipsEnabled: false, journalReadAt: 1);
+  @override
+  Future<void> update(void Function(UiFlags f) change) async {
+    final f = state.copy();
+    change(f);
+    state = f;
+  }
+}
+
+Future<void> _openGame(BuildContext context, int chapter, bool inventory) async {
+  final content = await loadGameContent();
+  final w = content.world;
+  final now = DateTime.now();
+  final today = dayKey(now);
+  final hero = HeroState.create(w, 27, now.millisecondsSinceEpoch, today);
+  hero.pos = w.chapterStartPos(chapter) + (w.chapterEndPos(chapter) - w.chapterStartPos(chapter)) * .5;
+  hero.maxPos = hero.pos;
+  hero.applyLoadout(w, ['raincoat', 'trekking_poles', 'gas_stove', 'first_aid'],
+    {'bread': 2, 'water': 1, 'thermos': 1, 'oatmeal': 1, 'chocolate': 1});
+  hero.gear.add('amulet_leshy');
+  hero.inv['ball_yaga'] = 1;
+  hero.portionsLeft['thermos'] = 2;
+  hero.portionsLeft['oatmeal'] = 2;
+  hero.gearUses['gas_stove'] = 7;
+  hero.stats.addAll({'satiety': 10.0, 'water': 100.0, 'warmth': 70.0});
+  final engine = Engine(w, hero);
+  if (engine.portionsOpen('thermos') != 2) throw StateError('Invalid fixture');
+  final model = AppModel(loading: false, content: content, hero: hero,
+    profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
+  if (!context.mounted) return;
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProviderScope(
+    overrides: [
+      appProvider.overrideWith(() => _FixtureController(model, today)),
+      uiFlagsProvider.overrideWith(_FixtureFlags.new),
+    ],
+    child: inventory ? const Scaffold(body: SafeArea(child: HeroTab())) : const HomeShell(),
+  )));
 }
 
 class _Evidence extends StatefulWidget {
@@ -41,6 +110,7 @@ class _Evidence extends StatefulWidget {
 
 class _EvidenceState extends State<_Evidence> {
   int _page = 0;
+  int _chapter = 1;
   int get _pages => (_ids.length / _perPage).ceil();
 
   @override
@@ -54,6 +124,13 @@ class _EvidenceState extends State<_Evidence> {
           children: [
             Text('Fixture page ${_page + 1}/$_pages'),
             const Text('32 / 48 / 64 dp • not gameplay'),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              DropdownButton<int>(value: _chapter, items: [
+                for (var ch = 1; ch <= 6; ch++) DropdownMenuItem(value: ch, child: Text('Chapter $ch')),
+              ], onChanged: (value) => setState(() => _chapter = value!)),
+              TextButton(onPressed: () => _openGame(context, _chapter, false), child: const Text('Game')),
+              TextButton(onPressed: () => _openGame(context, _chapter, true), child: const Text('Inventory')),
+            ]),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
