@@ -99,4 +99,42 @@ if [ -s "$OUT/crash.txt" ]; then
   summary "### Предупреждения в журнале"
   summary '```'; summary "$(head -60 "$OUT/crash.txt")"; summary '```'
 fi
+
+# Exercise the actual installed APK, not a Flutter/Linux fixture.
+# Each page must expose its expected counter and a unique enabled Next control.
+for page in 1 2 3 4 5; do
+  adb shell uiautomator dump /sdcard/putnik-page.xml > "$OUT/prologue-$page-dump.txt" 2>&1 || exit 1
+  adb pull /sdcard/putnik-page.xml "$OUT/prologue-$page.xml" >> "$OUT/prologue-$page-dump.txt" 2>&1 || exit 1
+  if ! coords="$(python3 - "$OUT/prologue-$page.xml" "$page" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+def labels(n):
+    return [n.get("text", ""), n.get("content-desc", "")]
+counter = f"{sys.argv[2]} / 5"
+if not any(counter in labels(n) for n in nodes):
+    raise SystemExit(f"Missing prologue counter: {counter}")
+buttons = [n for n in nodes if "Дальше" in labels(n)
+           and n.get("enabled") == "true" and n.get("clickable") == "true"]
+if len(buttons) != 1:
+    raise SystemExit(f"Expected one enabled Next button, found {len(buttons)}")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", buttons[0].get("bounds", "")))
+if x2 <= x1 or y2 <= y1:
+    raise SystemExit("Empty Next bounds")
+print((x1+x2)//2, (y1+y2)//2)
+PY
+)"; then
+    summary "## ❌ Не подтверждена страница пролога $page"
+    exit 1
+  fi
+  adb exec-out screencap -p > "$OUT/prologue-$page.png" || exit 1
+  [ -s "$OUT/prologue-$page.png" ] || exit 1
+  # The fifth page is captured before leaving the prologue.
+  if [ "$page" -lt 5 ]; then
+    read -r x y <<< "$coords"
+    adb shell input tap "$x" "$y" || exit 1
+    sleep 2
+  fi
+done
+summary "## ✅ Проверены пять страниц пролога на установленном APK"
+
 exit 0
