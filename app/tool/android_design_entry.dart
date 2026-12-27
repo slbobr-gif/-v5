@@ -82,14 +82,31 @@ Future<void> _openGame(BuildContext context, int chapter, bool inventory) async 
   hero.maxPos = hero.pos;
   hero.applyLoadout(w, ['raincoat', 'trekking_poles', 'gas_stove', 'first_aid'],
     {'bread': 2, 'water': 1, 'thermos': 1, 'oatmeal': 1, 'chocolate': 1});
-  hero.gear.add('amulet_leshy');
-  hero.inv['ball_yaga'] = 1;
+  // Deliberately overfilled visual fixture: never persisted or used in production.
+  for (final id in _ids.where((id) => id != 'trekking_poles')) {
+    if (w.itemType(id) == 'gear') {
+      hero.gear.add(id);
+    } else {
+      hero.inv[id] = 1;
+    }
+    final uses = w.itemSpec(id)['uses'];
+    if (uses is num && uses > 0) {
+      hero.gearUses[id] = uses.toInt();
+    }
+  }
+  hero.gearUses['thread_yaga'] = 1;
+  hero.gearUses['hook_vodyanoy'] = 3;
   hero.portionsLeft['thermos'] = 2;
   hero.portionsLeft['oatmeal'] = 2;
   hero.gearUses['gas_stove'] = 7;
   hero.stats.addAll({'satiety': 10.0, 'water': 100.0, 'warmth': 70.0});
   final engine = Engine(w, hero);
-  if (engine.portionsOpen('thermos') != 2) throw StateError('Invalid fixture');
+  if (engine.portionsOpen('thermos') != 2 ||
+      engine.usesLeft('thread_yaga') != 1 ||
+      engine.usesLeft('hook_vodyanoy') != 3 ||
+      !_ids.every((id) => hero.gear.contains(id) || (hero.inv[id] ?? 0) > 0)) {
+    throw StateError('Invalid inventory evidence fixture');
+  }
   final model = AppModel(loading: false, content: content, hero: hero,
     profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
   if (!context.mounted) return;
