@@ -157,31 +157,7 @@ jobs:
             adb logcat -c
             adb shell monkey -p ru.putnik.app -c android.intent.category.LAUNCHER 1
             sleep 20
-            tap_label() {
-              local xy
-              xy=$(python3 -c 'import sys,re,xml.etree.ElementTree as E; nodes=E.parse(sys.argv[1]).iter("node"); n=next(n for n in nodes if n.get("text")==sys.argv[2] or n.get("content-desc")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"])); print((a+c)//2,(b+d)//2)' "$1" "$2")
-              adb shell input tap $xy
-              sleep 2
-            }
-            for page in 1 2 3 4 5; do
-              adb shell uiautomator dump /sdcard/design.xml
-              adb pull /sdcard/design.xml "android-design/page-$page.xml"
-              grep -q "Fixture page $page/5" "android-design/page-$page.xml"
-              adb exec-out screencap -p > "android-design/page-$page.png"
-              test -s "android-design/page-$page.png"
-              if [ "$page" -lt 5 ]; then
-                tap_label "android-design/page-$page.xml" Next
-              fi
-            done
-            python3 -c 'import pathlib,re,xml.etree.ElementTree as E; p=pathlib.Path("android-design"); src=pathlib.Path("app/tool/android_design_entry.dart").read_text(); ids=re.findall(r"\x27([a-z_]+)\x27",src.split("const _ids")[1].split("];")[0]); assert len(ids)==20 and len(set(ids))==20; rows=[]; exec("for i,id in enumerate(ids):\n page=i//4+1\n root=E.parse(p / f\x27page-{page}.xml\x27)\n assert any(id in (n.get(\x27text\x27),n.get(\x27content-desc\x27)) for n in root.iter(\x27node\x27)), id\n rows.extend(f\x27{id},{size},{page}\x27 for size in (32,48,64))"); (p / "render-plan.csv").write_text("id,dp,page\n"+"\n".join(rows)+"\n")'
-            tap_label android-design/page-5.xml Inventory
-            adb shell uiautomator dump /sdcard/inventory.xml
-            adb pull /sdcard/inventory.xml android-design/inventory.xml
-            adb exec-out screencap -p > android-design/inventory.png
-            test -s android-design/inventory.png
-            adb logcat -d > android-design/logcat.txt
-            test -n "$(adb shell pidof ru.putnik.app)"
-            ! grep -qE 'FATAL EXCEPTION|Fatal signal' android-design/logcat.txt
+            bash -euo pipefail -c 'tap_label() {   local xy;   xy=$(python3 -c '"'"'import sys,re,xml.etree.ElementTree as E; nodes=E.parse(sys.argv[1]).iter("node"); n=next(n for n in nodes if n.get("text")==sys.argv[2] or n.get("content-desc")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"])); print((a+c)//2,(b+d)//2)'"'"' "$1" "$2");   adb shell input tap $xy;   sleep 2; }; for page in 1 2 3 4 5; do   adb shell uiautomator dump /sdcard/design.xml;   adb pull /sdcard/design.xml "android-design/page-$page.xml";   grep -q "Fixture page $page/5" "android-design/page-$page.xml";   adb exec-out screencap -p > "android-design/page-$page.png";   test -s "android-design/page-$page.png";   if [ "$page" -lt 5 ]; then     tap_label "android-design/page-$page.xml" Next;   fi; done; python3 -c '"'"'import pathlib,re,xml.etree.ElementTree as E; p=pathlib.Path("android-design"); src=pathlib.Path("app/tool/android_design_entry.dart").read_text(); ids=re.findall(r"\x27([a-z_]+)\x27",src.split("const _ids")[1].split("];")[0]); assert len(ids)==20 and len(set(ids))==20; rows=[]; exec("for i,id in enumerate(ids):\n page=i//4+1\n root=E.parse(p / f\x27page-{page}.xml\x27)\n assert any(id in (n.get(\x27text\x27),n.get(\x27content-desc\x27)) for n in root.iter(\x27node\x27)), id\n rows.extend(f\x27{id},{size},{page}\x27 for size in (32,48,64))"); (p / "render-plan.csv").write_text("id,dp,page\n"+"\n".join(rows)+"\n")'"'"'; tap_label android-design/page-5.xml Inventory; adb shell uiautomator dump /sdcard/inventory.xml; adb pull /sdcard/inventory.xml android-design/inventory.xml; adb exec-out screencap -p > android-design/inventory.png; test -s android-design/inventory.png; adb logcat -d > android-design/logcat.txt; test -n "$(adb shell pidof ru.putnik.app)"; ! grep -qE '"'"'FATAL EXCEPTION|Fatal signal'"'"' android-design/logcat.txt'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
