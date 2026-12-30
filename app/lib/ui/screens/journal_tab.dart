@@ -521,7 +521,7 @@ class _JournalTabState extends ConsumerState<JournalTab> {
                                       ? l.thoughtLockedTitle(c.thoughtNumber(r.thoughtDay ?? r.day))
                                       : '«${c.content.thoughtForDay(r.thoughtDay ?? r.day).quote}»')
                                   : (r.outcome.isNotEmpty ? r.outcome : (r.choice == null ? null : '«${r.choice}»')),
-                              meta: r.kind == JKind.thought || r.km == null ? '' : '${_km.format(r.km!)} ${l.statKm}',
+                              meta: r.kind == JKind.thought || r.km == null ? '' : l.statKm(_km.format(r.km!)),
                               isNew: _isNew(r),
                               newLabel: l.journalNewDot,
                               selected: _sel == r.id,
