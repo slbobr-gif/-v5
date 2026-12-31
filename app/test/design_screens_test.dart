@@ -19,6 +19,9 @@ import 'package:putnik/ui/screens/home.dart';
 import 'package:putnik/ui/screens/hero_tab.dart';
 import 'package:putnik/engine/engine.dart';
 import 'package:putnik/ui/screens/stop_screens.dart';
+import 'package:putnik/ui/screens/onboarding.dart' show PrologueView;
+import 'package:putnik/ui/widgets/family_scene.dart';
+import 'package:putnik/ui/widgets/camp_scene.dart';
 import 'package:putnik/ui/screens/settings_screen.dart';
 import 'package:putnik/ui/screens/coin_shop_screen.dart';
 import 'package:putnik/ui/screens/paywall_screen.dart';
@@ -489,6 +492,77 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       }
+    }
+    // Exercise the same story widgets as the app and preserve timed frames.
+    await tester.binding.setSurfaceSize(size);
+    final familyIds = [
+      'ch1_sasha_sofa', 'ch1_chester_photo', 'ch1_ilya_bedtime',
+      'ch2_ilya_reads', 'ch3_call_ilya_word', 'ch4_call_strawberries',
+      'ch4_call_ilya_boots', 'ch5_sasha_hard_week', 'ch6_family_last_call',
+    ];
+    for (final (label, stop, page) in <(String, Json?, int?)>[
+      for (var i = 0; i < 5; i++) ('prologue-${i + 1}', null, i),
+      for (final id in familyIds) ('family-$id', {'type': 'event', 'event': id}, null),
+      ('camp-dark', {'type': 'night', 'kind': 'cool', 'gain': {'warmth': 5}, 'matches': 0, 'nofire': true}, null),
+      ('camp-rain', {'type': 'night', 'scene': 'n1_rain_tarp', 'kind': 'cool', 'gain': {'warmth': 5}, 'matches': 0, 'nofire': true}, null),
+      ('camp-fire', {'type': 'night', 'kind': 'mild', 'gain': {'warmth': 12}, 'matches': 2}, null),
+    ]) {
+      final hero = HeroState.create(w, 18, now.millisecondsSinceEpoch, today);
+      if (stop?['type'] == 'event') {
+        hero.pos = w.anchored.firstWhere((a) => a.event['id'] == stop?['event']).pos;
+      }
+      if (label == 'camp-dark') {
+        hero.pos = [for (var i = 0; i <= 100; i++) w.chapterEndPos(1) * (i / 100)]
+            .firstWhere((pos) => w.weatherAt(hero.seed, pos) != 'rain');
+      }
+      hero.maxPos = hero.pos;
+      hero.stop = stop;
+      final model = AppModel(loading: false, content: content, hero: hero,
+        profile: Profile(onboarded: true, prologueRead: true, consent: true, surveyAnswered: true, sound: false));
+      final key = GlobalKey();
+      await tester.pumpWidget(ProviderScope(key: ValueKey(label), overrides: [
+        appProvider.overrideWith(() => _FixtureController(model, today, 1)),
+        uiFlagsProvider.overrideWith(_FixtureFlags.new),
+      ], child: MaterialApp(
+        theme: displayTheme, locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RepaintBoundary(key: key, child: page == null ? const StopScreen() :
+            PrologueView(initialPage: page, finishLabel: 'OK', onFinish: (_) async {})),
+      )));
+      // An active camp never settles. Advance a fixed amount of simulated time.
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      if (label.startsWith('family-')) expect(find.byType(FamilyScene), findsOneWidget);
+      if (label.startsWith('camp-')) {
+        final mode = tester.widget<CampScene>(find.byType(CampScene)).mode;
+        expect(mode, label == 'camp-rain' ? CampMode.rain : label == 'camp-dark' ? CampMode.dark : CampMode.flame);
+      }
+      Future<void> captureStory(String frame) async {
+        expect(tester.takeException(), isNull, reason: frame);
+        final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          try {
+            final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+            await File('build/design-evidence/$frame.png').writeAsBytes(
+                png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+          } finally {
+            image.dispose();
+          }
+        });
+        names.add('$frame.png');
+      }
+      await captureStory(label);
+      if (label == 'camp-fire') {
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pump(const Duration(milliseconds: 700));
+        await captureStory('camp-sky');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     }
     await tester.runAsync(() => File('build/design-evidence/README.txt').writeAsString(
       'Widget render, Linux test host, 390x844 logical px, fixture state (not a live Android playthrough).\n'
