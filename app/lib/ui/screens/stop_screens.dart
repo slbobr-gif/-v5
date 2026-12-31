@@ -870,14 +870,9 @@ class _NightScreen extends ConsumerWidget {
     final fire = !lit
         ? (mode == null ? '' : l.nightNoFire)
         : (burnt > 0 ? l.nightFire(burnt) : '');
-    final story = scene == null ? '' : '${scene['text']}';
-    // Keep the story, dropping only the final claim of a successful fire.
-    final nightStory = lit ? story : switch (st['scene']) {
-      'n1_mosquitoes' => story.split('Пришлось развести').first.trimRight(),
-      'n3_wet_matches' => story.split('Чиркал').first.trimRight(),
-      'n5_khibiny_snow' => story.split('Пришлось жечь').first.trimRight(),
-      _ => story,
-    };
+    final nightStory = scene == null
+        ? ''
+        : (lit ? scene['text'] : scene['noFireText'] ?? scene['text']) as String;
     final noKind = !lit || ('${st['kind'] ?? ''}'.isEmpty && scene != null);
     final kind = noKind
         ? ''

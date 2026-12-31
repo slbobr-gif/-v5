@@ -539,7 +539,7 @@ if postcards:
 
 # --- ночёвки (25.11): сцены по главам, эффекты — только известные ключи
 nights = load("nights.json", [])
-NIGHT_KEYS = {"id", "ch", "title", "text", "satiety", "water", "warmth", "coins", "burn", "giveMatches", "lose", "shelter", "kind"}
+NIGHT_KEYS = {"noFireText", "id", "ch", "title", "text", "satiety", "water", "warmth", "coins", "burn", "giveMatches", "lose", "shelter", "kind"}
 seen_n = set()
 for nt in nights:
     nw = f"nights.json:{nt.get('id')}"
@@ -552,6 +552,8 @@ for nt in nights:
         errors.append(f"{nw}: ch — глава 1..6")
     if not 150 <= len(nt.get("text", "")) <= 600:
         errors.append(f"{nw}: текст {len(nt.get('text', ''))} знаков, нужно 150–600")
+    if "noFireText" in nt and (not isinstance(nt["noFireText"], str) or not 150 <= len(nt["noFireText"]) <= 600):
+        errors.append(f"{nw}: noFireText должен содержать 150–600 знаков")
     for k in ("satiety", "water", "warmth"):
         if k in nt and not (isinstance(nt[k], int) and -25 <= nt[k] <= 30):
             errors.append(f"{nw}: {k} = {nt[k]!r}, нужно −25..30")
