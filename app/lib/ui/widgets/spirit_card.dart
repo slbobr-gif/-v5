@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../engine/world.dart';
 import 'item_icon.dart';
 import 'common.dart';
+import 'family_scene.dart';
 import '../theme/tokens.dart';
 
 /// Настроение духа из поля события `mood` (neutral | kind | cunning | angry), по умолчанию neutral.
@@ -73,12 +74,15 @@ class JourneySceneArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final creature = event?['creature'];
     final hasSpirit = creature is String && creature.isNotEmpty;
+    final family = hasSpirit ? null : familyFrames[event?['id']];
     final path = sceneReferencePath(chapter, art, placeId: placeId);
     final generic = const {'road', 'town', 'village', 'night', 'forest'}.contains(art);
     Widget region() => ChapterArtwork(chapter: chapter, route: true, shade: false);
     return SizedBox(width: double.infinity, height: height,
       child: Stack(fit: StackFit.expand, children: [
-        if (hasSpirit || (!generic && path == null))
+        if (family != null)
+          FamilyScene(family)
+        else if (hasSpirit || (!generic && path == null))
           ColoredBox(
             color: Palette.ink,
             child: FallbackArt(
@@ -94,7 +98,7 @@ class JourneySceneArt extends StatelessWidget {
             errorBuilder: (_, __, ___) => region())
         else
           region(),
-        if (!hasSpirit && art == 'night')
+        if (family == null && !hasSpirit && art == 'night')
           const ColoredBox(color: Color(0xB0061729)),
         const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,

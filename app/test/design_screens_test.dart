@@ -195,7 +195,7 @@ void main() {
         theme: displayTheme, locale: const Locale('ru'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: RepaintBoundary(key: boundaryKey, child: const StopScreen()),
+        home: RepaintBoundary(key: boundaryKey, child: const TickerMode(enabled: false, child: StopScreen())),
       )));
       await settle();
       expect(tester.takeException(), isNull, reason: label);

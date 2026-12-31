@@ -13,6 +13,7 @@ import '../theme/tokens.dart';
 import '../widgets/coach_tour.dart';
 import '../widgets/ambient.dart';
 import '../widgets/common.dart';
+import '../widgets/camp_scene.dart';
 import '../widgets/gift_button.dart';
 import '../widgets/item_icon.dart';
 import '../widgets/spirit_card.dart';
@@ -470,13 +471,14 @@ class _ItemChips extends ConsumerWidget {
 
 class _OutcomeScreen extends ConsumerWidget {
   const _OutcomeScreen(
-      {required this.title, required this.art, required this.outcome, required this.onNext, this.sound = '', this.music, this.event});
+      {required this.title, required this.art, required this.outcome, required this.onNext, this.sound = '', this.music, this.event, this.camp});
 
   final String title;
   final String art;
   final Json? event;
   /// Звук экрана: '' — по картинке, null — тишина (25.11).
   final String? sound;
+  final CampMode? camp;
   /// Музыка экрана (27.11): spirits после встречи с духом, иначе null.
   final String? music;
   final OutcomeView outcome;
@@ -527,7 +529,9 @@ class _OutcomeScreen extends ConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Gap.radius),
-              child: JourneySceneArt(chapter: m0.content!.world.chapterAt(m0.hero!.pos), art: art, event: event, height: event != null && usesPaintedSpirit(event!) ? 300 : 176),
+              child: camp != null
+                  ? CampScene(camp!, key: ValueKey(camp))
+                  : JourneySceneArt(chapter: m0.content!.world.chapterAt(m0.hero!.pos), art: art, event: event, height: event != null && usesPaintedSpirit(event!) ? 300 : 176),
             ),
             const SizedBox(height: Gap.m),
             Text(title, style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.2, color: Palette.parchment)),
@@ -855,13 +859,26 @@ class _NightScreen extends ConsumerWidget {
     };
     // 24.11: костёр на ночёвке — спички; без спичек ночь холоднее.
     final burnt = toI(st['matches']);
-    final fire = st['nofire'] == true ? l.nightNoFire : (burnt > 0 ? l.nightFire(burnt) : '');
     // V5-60: какая выдалась ночь — от неё тепло.
     // 25.11: сцена ночёвки главы — своя история, бонусы и потери.
     final scene = m.content!.nights['${st['scene'] ?? ''}'];
     // 28.11: у сцены своя история ночи — общий вступительный абзац («сворачиваю с дороги: палатка, костерок») только без неё;
     // у сцены под крышей или без палатки погоды ночи в тексте нет совсем.
-    final noKind = '${st['kind'] ?? ''}'.isEmpty && scene != null;
+    final mode = campMode(st, m.content!.world.weatherAt(m.hero!.seed, m.hero!.pos),
+        shelter: scene?['shelter'] as String?);
+    final lit = mode == CampMode.flame;
+    final fire = !lit
+        ? (mode == null ? '' : l.nightNoFire)
+        : (burnt > 0 ? l.nightFire(burnt) : '');
+    final story = scene == null ? '' : '${scene['text']}';
+    // Keep the story, dropping only the final claim of a successful fire.
+    final nightStory = lit ? story : switch (st['scene']) {
+      'n1_mosquitoes' => story.split('Пришлось развести').first.trimRight(),
+      'n3_wet_matches' => story.split('Чиркал').first.trimRight(),
+      'n5_khibiny_snow' => story.split('Пришлось жечь').first.trimRight(),
+      _ => story,
+    };
+    final noKind = !lit || ('${st['kind'] ?? ''}'.isEmpty && scene != null);
     final kind = noKind
         ? ''
         : switch ('${st['kind'] ?? ''}') {
@@ -878,7 +895,7 @@ class _NightScreen extends ConsumerWidget {
       art: 'night',
       outcome: OutcomeView(
         text: [
-          if (scene != null) '${scene['text']}',
+          if (nightStory.isNotEmpty) nightStory,
           if (kind.isNotEmpty) kind,
           if (fire.isNotEmpty) fire,
           if (morning.isNotEmpty) morning,
@@ -893,7 +910,8 @@ class _NightScreen extends ConsumerWidget {
         shortcutKm: 0,
         matches: got - burnt,
       ),
-      sound: burnt > 0 || st['free'] == true ? 'campfire' : 'wind',
+      camp: mode,
+      sound: mode?.sound,
       onNext: () => c.continueJourney(st),
     );
   }
@@ -914,7 +932,8 @@ class _ColdScreen extends ConsumerWidget {
     final burnt = toI(st['matches']);
     final want = toI(st['want']);
     final hours = toD(((m.content!.world.balance['fire'] as Map?)?['coldStop'] as Map?)?['hours'] ?? 2);
-    final why = burnt == 0
+    final mode = campMode(st, m.content!.world.weatherAt(m.hero!.seed, m.hero!.pos))!;
+    final why = st['free'] == true ? '' : burnt == 0
         ? l.coldNoMatches
         : burnt < want
             ? l.coldRanOut(burnt)
@@ -927,7 +946,10 @@ class _ColdScreen extends ConsumerWidget {
       title: l.coldTitle,
       art: 'night',
       outcome: OutcomeView(
-        text: '${l.coldIntro}\n\n$why',
+        text: [
+          if (mode == CampMode.flame) l.coldIntro,
+          if (why.isNotEmpty) why,
+        ].join('\n\n'),
         coins: 0,
         stats: {'warmth': toI(st['gain'])},
         itemsGained: const {},
@@ -938,7 +960,8 @@ class _ColdScreen extends ConsumerWidget {
         shortcutKm: 0,
         matches: -burnt,
       ),
-      sound: burnt > 0 || st['free'] == true ? 'campfire' : 'wind',
+      camp: mode,
+      sound: mode.sound,
       onNext: () => c.continueJourney(st),
     );
   }
