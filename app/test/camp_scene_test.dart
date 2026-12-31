@@ -8,6 +8,7 @@ import 'package:putnik/ui/widgets/family_scene.dart';
 import 'package:putnik/ui/widgets/spirit_card.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('camp follows the recorded stop, not the current stock of matches', () {
     expect(campMode({'matches': 2}, 'clear'), CampMode.flame);
     expect(campMode({'matches': 1, 'want': 5}, 'rain'), CampMode.flame);
@@ -53,7 +54,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('family art resolves actual story IDs and all packaged frames', (tester) async {
+  // Large asset strings decode in isolates outside a widget test's simulated clock.
+  test('family art resolves actual story IDs and all packaged frames', () async {
     final files = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets().toSet();
     for (final asset in [
       for (var i = 1; i <= 5; i++) 'prologue_$i',
@@ -75,6 +77,9 @@ void main() {
     }
     expect(ids, containsAll(familyFrames.keys));
     expect(familyFrames.values.toSet().length, 16);
+  });
+
+  testWidgets('family encounters select the intended panel', (tester) async {
     for (final id in ['ch1_chester_photo', 'ch4_call_strawberries', 'ch6_family_last_call']) {
       await tester.pumpWidget(Directionality(textDirection: TextDirection.ltr,
           child: Center(child: SizedBox(width: 320, height: 190,
