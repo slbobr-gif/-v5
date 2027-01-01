@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/item_icon.dart';
+import '../widgets/vessels.dart';
 
 /// Нижний отступ под системной навигацией Android + запас.
 double safeBottom(BuildContext context) {
@@ -158,7 +159,8 @@ class _GearOverflowState extends ConsumerState<_GearOverflow> {
     }
 
     return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: Text(l.overflowGearTitle)),
+      appBar: AppBar(automaticallyImplyLeading: false, toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: w.chapterAt(hero.pos)), title: Text(l.overflowGearTitle)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, safeBottom(context)),
         children: [
@@ -300,6 +302,8 @@ class _BackpackOverflowState extends ConsumerState<_BackpackOverflow> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: w.chapterAt(hero.pos)),
         leading: _swap ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _swap = false)) : null,
         title: Text(_swap ? l.overflowSwapTitle : l.overflowBackpackTitle),
       ),
@@ -310,6 +314,7 @@ class _BackpackOverflowState extends ConsumerState<_BackpackOverflow> {
           _StatsStrip(
             values: [for (final k in statKeys) hero.stats[k] ?? 0.0],
             max: eng.maxStat,
+            threshold: eng.dangerBelow,
             labels: [l.statSatiety, l.statWater, l.statWarmth],
           ),
           const SizedBox(height: Gap.s),
@@ -437,43 +442,17 @@ bool hasOverflow(HeroState? hero) => hero != null && hero.overflow.isNotEmpty;
 
 /// Три шкалы — сытость, вода, тепло — с числами: чего сейчас меньше всего.
 class _StatsStrip extends StatelessWidget {
-  const _StatsStrip({required this.values, required this.max, required this.labels});
+  const _StatsStrip({required this.values, required this.max, required this.labels, required this.threshold});
   final List<double> values;
-  final double max;
+  final double max, threshold;
   final List<String> labels;
 
-  static const _colors = [Palette.satiety, Palette.water, Palette.warmth];
-
   @override
-  Widget build(BuildContext context) {
-    return Row(children: [
-      for (var i = 0; i < values.length; i++) ...[
-        if (i > 0) const SizedBox(width: Gap.s),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
-              ),
-              Text('${values[i].round()}',
-                  style: TextStyle(color: _colors[i], fontSize: 13, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: max <= 0 ? 0 : (values[i] / max).clamp(0.0, 1.0),
-                minHeight: 6,
-                color: _colors[i],
-                backgroundColor: Palette.inkHigh,
-              ),
-            ),
-          ]),
-        ),
-      ],
-    ]);
-  }
+  Widget build(BuildContext context) => Row(children: [
+    for (var i = 0; i < values.length; i++) ...[
+      if (i > 0) const SizedBox(width: Gap.s),
+      Expanded(child: JourneyVitalTile(kind: statKeys[i], label: labels[i],
+        value: values[i], max: max, threshold: threshold)),
+    ],
+  ]);
 }

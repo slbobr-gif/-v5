@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/content_repository.dart';
 import '../../engine/world.dart';
@@ -45,13 +46,33 @@ class RouteLine {
   final Map<int, Rect> _chapterRects = <int, Rect>{};
 
   static RouteLine? _cache;
+  static final _chapterViews = <int, RouteLine>{};
 
-  static RouteLine of(GameContent c) {
-    final hit = _cache;
-    if (hit != null && identical(hit.content, c)) return hit;
-    final made = _build(c);
-    _cache = made;
-    return made;
+  /// География остаётся исходной. Поворот применяется только к виду главы,
+  /// как к иллюстрированной схеме: начало снизу слева, конец сверху справа.
+  /// Вода, суша, маршрут, значки и hit-test используют одну матрицу.
+  static RouteLine of(GameContent c, {int? chapter}) {
+    if (_cache == null || !identical(_cache!.content, c)) {
+      _cache = _build(c);
+      _chapterViews.clear();
+    }
+    final raw = _cache!;
+    return chapter == null ? raw : _chapterViews.putIfAbsent(chapter, () => raw._oriented(chapter));
+  }
+
+  RouteLine _oriented(int chapter) {
+    final w = content.world;
+    final delta = at(w.chapterEndPos(chapter)) - at(w.chapterStartPos(chapter));
+    if (delta.distance < 1e-6) return this;
+    final angle = -math.pi * 58 / 180 - math.atan2(delta.dy, delta.dx);
+    final matrix = Matrix4.rotationZ(angle);
+    final points = [for (final pt in pts) MatrixUtils.transformPoint(matrix, pt)];
+    var b = Rect.fromPoints(points.first, points.first);
+    for (final o in points) {
+      b = b.expandToInclude(Rect.fromPoints(o, o));
+    }
+    List<Path> rotate(List<Path> paths) => [for (final p in paths) p.transform(matrix.storage)];
+    return RouteLine._(content, proj, pos, points, rotate(water), rotate(land), rotate(rivers), b);
   }
 
   static Path _poly(MapProjection proj, List<List<double>> src, bool close) {
@@ -194,12 +215,12 @@ class _Shard {
 
 /// Тёмные стёкла фона (pal_far макета).
 const _farGlass = <Color>[
-  Color(0xFF122033),
-  Color(0xFF132235),
-  Color(0xFF111D2D),
-  Color(0xFF152438),
-  Color(0xFF101B2A),
-  Color(0xFF14223A),
+  Color(0xFF132D2B),
+  Color(0xFF17332E),
+  Color(0xFF102823),
+  Color(0xFF1A3831),
+  Color(0xFF0F2525),
+  Color(0xFF18322D),
 ];
 
 /// Неизменная геометрия главы: рамка, линия, отрезки зон и осколки витража (Вороной по сетке).
@@ -232,7 +253,7 @@ class ChapterGeo {
 
   static ChapterGeo _build(GameContent c, int ch) {
     final w = c.world;
-    final line = RouteLine.of(c);
+    final line = RouteLine.of(c, chapter: ch);
     final start = w.chapterStartPos(ch);
     final end = w.chapterEndPos(ch);
     final bounds = line.chapterRect(w, ch);
@@ -344,13 +365,44 @@ class ChapterGeo {
     for (final s in shards) {
       fill.color = s.near ? mixColor(s.zone, (s.pos <= heroPos ? 0.62 : 0.26) * 0.55 * s.k, s.base) : s.base;
       canvas.drawPath(s.path, fill);
-      canvas.drawPath(s.path, lead);
+      // Убираем геометрическую свинцовую сетку: пейзажный слой рисуется поверх суши.
     }
     final pic = rec.endRecording();
     _pic = pic;
     _picSig = sig;
     return pic;
   }
+}
+
+/// Декоративные миниатюры из эталона первой главы. Псевдослучайный выбор
+/// фиксирован для главы: ничего не меняется от шагов, масштаба или открытия карты.
+/// Не события, не коллекция, не интерактивные точки.
+List<(String, Offset)> mapDecorations(RouteLine line, int chapter) {
+  if (chapter != 1) return const [];
+  final w = line.content.world;
+  final bounds = line.chapterRect(w, chapter);
+  final extent = math.max(bounds.width, bounds.height);
+  if (extent <= 0) return const [];
+  final start = w.chapterStartPos(chapter), end = w.chapterEndPos(chapter);
+  final rng = math.Random(2719);
+  final result = <(String, Offset)>[];
+  for (final name in ['map_deer', 'map_fox', 'map_hare']) {
+    for (var attempt = 0; attempt < 40; attempt++) {
+      final pos = start + (end - start) * (.12 + rng.nextDouble() * .76);
+      final dir = line.dirAt(pos);
+      final normal = Offset(-dir.dy, dir.dx);
+      final side = rng.nextBool() ? 1.0 : -1.0;
+      final point = line.at(pos) + normal * (extent * (.13 + rng.nextDouble() * .10) * side);
+      if (!bounds.inflate(extent * .06).contains(point)) continue;
+      if (line.nearest(point).$1 < extent * .11) continue;
+      if (line.land.isNotEmpty && !line.land.any((p) => p.contains(point))) continue;
+      if (line.water.any((p) => p.contains(point))) continue;
+      if (result.any((other) => (other.$2 - point).distance < extent * .12)) continue;
+      result.add((name, point));
+      break;
+    }
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------- значки поверх карты
@@ -367,6 +419,7 @@ class MapMark {
     this.align = Alignment.center,
     this.tappable = false,
     this.leader = false,
+    this.labelFootprint,
   });
 
   final String id;
@@ -376,6 +429,77 @@ class MapMark {
   final Alignment align;
   final bool tappable;
   final bool leader;
+  /// Measured screen-space label size, reserved before placing encounter badges.
+  final Size? labelFootprint;
+}
+
+/// Одна раскладка для значков, выносок, hit-test и всплывающей карточки.
+/// Метки не меняют координату события: только визуальное смещение от маршрута.
+/// Герой, места и их подписи имеют приоритет; значки стараются не перекрывать текст.
+Map<String, Offset> mapMarkCenters(List<MapMark> marks, Matrix4 matrix, Offset origin) {
+  final centers = <String, Offset>{};
+  final occupied = <Offset>[];
+  final labelAreas = <Rect>[];
+  Offset anchor(MapMark m) => MatrixUtils.transformPoint(matrix, m.at - origin);
+  for (final m in marks) {
+    if (m.shift == Offset.zero || m.id == '_hero' || !m.tappable) {
+      final pt = anchor(m) + m.shift;
+      centers[m.id] = pt;
+      if (m.tappable || m.id == '_hero') occupied.add(pt);
+      final footprint = m.labelFootprint;
+      if (footprint != null) {
+        final topLeft = pt - Offset((m.align.x + 1) / 2 * footprint.width,
+          (m.align.y + 1) / 2 * footprint.height);
+        labelAreas.add((topLeft & footprint).inflate(2));
+      }
+    }
+  }
+  for (final m in marks) {
+    if (centers.containsKey(m.id)) continue;
+    final at = anchor(m);
+    final normal = m.shift / m.shift.distance;
+    final tangent = Offset(-normal.dy, normal.dx);
+    final preferred = at + m.shift;
+    final candidates = <Offset>[
+      preferred,
+      for (final outward in [0.0, 18.0, 36.0]) ...[
+        if (outward > 0) preferred + normal * outward,
+        for (final along in [24.0, -24.0, 48.0, -48.0])
+          preferred + normal * outward + tangent * along,
+      ],
+    ];
+    // Сохраняем исходную сторону и ограничиваем выноску: не переносим событие далеко от пути.
+    double clearance(Offset pt) {
+      var d = (pt - at).distance;
+      for (final other in occupied) {
+        d = math.min(d, (pt - other).distance);
+      }
+      for (final area in labelAreas) {
+        final dx = math.max(0.0, math.max(area.left - pt.dx, pt.dx - area.right));
+        final dy = math.max(0.0, math.max(area.top - pt.dy, pt.dy - area.bottom));
+        // 14 logical pixels from the label edge keeps a 26px spirit medal clear.
+        d = math.min(d, math.sqrt(dx * dx + dy * dy) + 10);
+      }
+      return d;
+    }
+    var best = preferred;
+    var bestClearance = -1.0;
+    for (final candidate in candidates) {
+      if ((candidate - at).distance > 72) continue;
+      final d = clearance(candidate);
+      if (d >= 24) {
+        best = candidate;
+        break;
+      }
+      if (d > bestClearance) {
+        best = candidate;
+        bestClearance = d;
+      }
+    }
+    centers[m.id] = best;
+    occupied.add(best);
+  }
+  return centers;
 }
 
 class _MarksFlow extends FlowDelegate {
@@ -393,13 +517,18 @@ class _MarksFlow extends FlowDelegate {
     final m = ctrl.value;
     final n = math.min(marks.length, context.childCount);
     final vp = context.size;
+    final centers = mapMarkCenters(marks, m, origin);
     for (var i = 0; i < n; i++) {
       final mk = marks[i];
-      final p = MatrixUtils.transformPoint(m, mk.at - origin) + mk.shift;
+      final p = centers[mk.id]!;
       final sz = context.getChildSize(i) ?? Size.zero;
-      final x = p.dx - (mk.align.x + 1) / 2 * sz.width;
+      var x = p.dx - (mk.align.x + 1) / 2 * sz.width;
       final y = p.dy - (mk.align.y + 1) / 2 * sz.height;
-      // за краем экрана не рисуем
+      // Только подписи видимых мест не должны обрезаться у боковой границы.
+      // Точки и нажатия остаются там же; за экраном подписи не притягиваем.
+      if (mk.id.startsWith('lbl:') && p.dx >= 0 && p.dx <= vp.width && sz.width < vp.width - 8) {
+        x = x.clamp(4.0, vp.width - sz.width - 4).toDouble();
+      }
       if (x > vp.width || y > vp.height || x + sz.width < 0 || y + sz.height < 0) continue;
       context.paintChild(i, transform: Matrix4.translationValues(x, y, 0));
     }
@@ -434,9 +563,31 @@ class _Frame {
   final bool heroHere;
 }
 
-const _skyGlass = <Color>[Color(0x8CA2DAF9), Color(0x8C5BB5E8), Color(0x8C3585BA)];
+const _skyGlass = <Color>[Color(0xFF355D62), Color(0xFF234A52), Color(0xFF15343B)];
 const _turqJewel = <Color>[Color(0xFF9CF5EF), Color(0xFF3FD6CC), Color(0xFF1FA39B)];
 const _nightJewel = <Color>[Color(0xFF3A4E66), Color(0xFF1F2E40), Color(0xFF0B1424)];
+
+/// Декоративная фактура, не географические данные. Вода, маршрут и места остаются из MapData.
+String mapTerrainPath(int chapter) => 'assets/art/scenes/${chapter <= 2 ? 'map_mixed_forest' : chapter <= 4 ? 'map_pine_forest' : 'map_tundra'}.webp';
+
+final _terrainCache = <String, Future<ui.Image?>>{};
+Future<ui.Image?> _terrainFor(int chapter) => _terrainCache.putIfAbsent(mapTerrainPath(chapter), () async {
+  try {
+    final bytes = await rootBundle.load(mapTerrainPath(chapter));
+    final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Масштаб с теми же границами, что у жестов карты.
+double mapButtonScale(double current, double minimum, bool zoomIn) =>
+    (current * (zoomIn ? 1.4 : 1 / 1.4)).clamp(minimum, minimum * 7).toDouble();
 
 class _ChapterPainter extends CustomPainter {
   _ChapterPainter({
@@ -444,22 +595,24 @@ class _ChapterPainter extends CustomPainter {
     required this.geo,
     required this.frame,
     required this.jewels,
-    required this.leaders,
+    required this.marks,
     required this.origin,
     required this.ctrl,
     required this.night,
     required this.selected,
+    required this.terrain,
   }) : super(repaint: ctrl);
 
   final RouteLine line;
   final ChapterGeo geo;
   final _Frame frame;
   final List<_Jewel> jewels;
-  final List<MapMark> leaders;
+  final List<MapMark> marks;
   final Offset origin;
   final TransformationController ctrl;
   final double night;
   final Offset? selected;
+  final ui.Image? terrain;
 
   static const _hero = 22.0;
 
@@ -472,57 +625,80 @@ class _ChapterPainter extends CustomPainter {
     canvas.save();
     canvas.translate(-origin.dx, -origin.dy);
 
-    // фон и витраж суши
+    // Иллюстрация на суше — отдельный декоративный слой, без нарисованных меток.
+    void paintLand() {
+      canvas.drawPicture(frame.shards);
+      final img = terrain;
+      if (img == null) return;
+      final tile = geo.step * (geo.ch <= 2 ? 10.0 : 4.5);
+      final shader = ui.ImageShader(img, TileMode.mirror, TileMode.mirror,
+        Matrix4.diagonal3Values(tile / img.width, tile / img.height, 1).storage);
+      canvas.drawRect(view, Paint()..shader = shader..filterQuality = FilterQuality.medium..color = const Color(0xD0FFFFFF));
+      canvas.drawRect(view, solid(Palette.ink, .12));
+    }
     canvas.drawRect(view, solid(Palette.ink));
     if (line.land.isNotEmpty) {
-      canvas.drawRect(view, solid(Palette.sea));
+      canvas.drawRect(view, linearFill(view.topCenter, view.bottomCenter,
+        const [Color(0xFF335D64), Color(0xFF20434C), Color(0xFF142C36)], Glass.stops3));
       for (final p in line.land) {
         canvas.save();
         canvas.clipPath(p);
-        canvas.drawPicture(frame.shards);
+        paintLand();
         canvas.restore();
       }
+      // Subtle coastal highlight follows the existing land polygon, not invented geography.
+      for (final p in line.land) {
+        canvas.drawPath(p, stroke(3.0 * px, const Color(0xFF8DAAA7), .17));
+        canvas.drawPath(p, stroke(.75 * px, const Color(0xFF8DAAA7), .38));
+      }
     } else {
-      canvas.drawPicture(frame.shards);
+      paintLand();
     }
 
-    // вода стеклом: небо с прозрачностью, свинцовая кромка
-    final waterFill = linearFill(view.topCenter, view.bottomCenter, _skyGlass, Glass.stops3);
-    final waterEdge = stroke(2.0 * px);
+    // Depth and soft shoreline tint follow the existing lake boundaries.
+    final waterEdge = stroke(.75 * px, const Color(0xFF8DAAA7), .48);
+    final bankEdge = stroke(4.0 * px, Palette.parchmentDim, .13);
     for (final p in line.water) {
-      canvas.drawPath(p, waterFill);
+      final b = p.getBounds();
+      if (b.isEmpty) continue;
+      canvas.drawPath(p, bankEdge);
+      canvas.drawPath(p, linearFill(b.topLeft, b.bottomRight, _skyGlass, Glass.stops3));
+      canvas.save();
+      canvas.clipPath(p);
+      canvas.drawPath(p, stroke(15 * px, const Color(0xFF6D9995), .12));
+      canvas.drawPath(p, stroke(6 * px, const Color(0xFF8DAAA7), .13));
+      canvas.restore();
       canvas.drawPath(p, waterEdge);
     }
-    final r1 = stroke(6 * px);
-    final r2 = stroke(3.4 * px, const Color(0xFF3C7FB0));
-    final r3 = stroke(1 * px, const Color(0xFF9FD6F5), 0.5);
+    final r1 = stroke(3.8 * px, Palette.ink);
+    final r2 = stroke(2.8 * px, const Color(0xFF48767D));
+    final r3 = stroke(.65 * px, const Color(0xFF8DAAA7), 0.5);
     for (final p in line.rivers) {
       canvas.drawPath(p, r1);
       canvas.drawPath(p, r2);
       canvas.drawPath(p, r3);
     }
 
-    // лента пути по зонам: свинцовая подложка, впереди — приглушённое стекло, позади — яркое
-    canvas.drawPath(geo.route, stroke(10 * px));
-    for (var i = 0; i < geo.segs.length && i < geo.segPaths.length; i++) {
-      canvas.drawPath(geo.segPaths[i], stroke(6 * px, mixColor(Palette.zone(geo.segs[i].zone), 0.42)));
-    }
-    for (final (p, c) in frame.walkedSegs) {
-      canvas.drawPath(p, stroke(6 * px, c));
-    }
+    // Тонкая линия реального маршрута. Позади — мятная, впереди — пергаментная.
+    canvas.drawPath(geo.route, stroke(7.5 * px, Palette.coin, .12));
+    canvas.drawPath(geo.route, stroke(4.5 * px, Palette.ink, .72));
+    canvas.drawPath(geo.route, stroke(2.2 * px, const Color(0xFFF1DEB4), .96));
     final walked = frame.walked;
     if (walked != null) {
-      canvas.drawPath(walked, stroke(11.2 * px, Palette.accent, 0.13));
-      canvas.drawPath(walked, stroke(6.4 * px, Palette.accent, 0.28));
-      canvas.drawPath(walked, stroke(1.8 * px, Palette.accent));
+      canvas.drawPath(walked, stroke(5.5 * px, Palette.accent, .20));
+      canvas.drawPath(walked, stroke(2.6 * px, Palette.accent));
     }
 
     // выноски значков
     final leaderPaint = stroke(1 * px, Palette.parchmentDim, 0.55);
-    for (final mk in leaders) {
-      final len = mk.shift.distance;
+    final centers = mapMarkCenters(marks, ctrl.value, origin);
+    for (final mk in marks) {
+      if (!mk.leader) continue;
+      final at = MatrixUtils.transformPoint(ctrl.value, mk.at - origin);
+      final shift = centers[mk.id]! - at;
+      final len = shift.distance;
       if (len < 1) continue;
-      final dir = mk.shift / len;
+      final dir = shift / len;
       for (var d = 0.0; d < len - 8; d += 4) {
         final a = mk.at + dir * (d * px);
         final b = mk.at + dir * (math.min(d + 2, len) * px);
@@ -533,7 +709,7 @@ class _ChapterPainter extends CustomPainter {
     // места главы — стеклянные кабошоны
     for (final j in jewels) {
       final r = (j.big ? 6.0 : 4.4) * px;
-      canvas.drawCircle(j.at, r + 2 * px, solid(Glass.lead));
+      canvas.drawCircle(j.at, r + 1.5 * px, solid(Palette.ink));
       final hl = j.at + Offset(-r * 0.3, -r * 0.35);
       canvas.drawCircle(j.at, r, radialFill(hl, r * 1.6, j.reached ? _turqJewel : _nightJewel, Glass.stops3));
       if (!j.reached) canvas.drawCircle(j.at, r - 0.5 * px, stroke(1.2 * px, Palette.parchmentDim, 0.7));
@@ -562,9 +738,10 @@ class _ChapterPainter extends CustomPainter {
   bool shouldRepaint(_ChapterPainter old) =>
       !identical(old.frame, frame) ||
       !identical(old.jewels, jewels) ||
-      !identical(old.leaders, leaders) ||
+      !identical(old.marks, marks) ||
       old.origin != origin ||
       old.night != night ||
+      old.terrain != terrain ||
       old.selected != selected ||
       old.ctrl != ctrl;
 }
@@ -593,6 +770,8 @@ class ChapterMapView extends StatefulWidget {
     this.night = 0,
     this.fitTick = 0,
     this.heroTick = 0,
+    this.zoomTick = 0,
+    this.zoomIn = true,
     this.focusHeroOnStart = false,
     this.topInset = 72,
     this.bottomInset = 64,
@@ -608,6 +787,8 @@ class ChapterMapView extends StatefulWidget {
   final double night;
   final int fitTick;
   final int heroTick;
+  final int zoomTick;
+  final bool zoomIn;
 
   /// Первый показ — сразу у героя (кнопка «К герою» из другой главы), иначе вся глава.
   final bool focusHeroOnStart;
@@ -619,12 +800,37 @@ class ChapterMapView extends StatefulWidget {
 }
 
 class _ChapterMapViewState extends State<ChapterMapView> {
-  static const _markerSize = 34.0;
+  static const _markerSize = 23.8;
   final _ctrl = TransformationController();
   Size? _vp;
   int? _lastFit;
   int? _lastHero;
+  int? _lastZoom;
   bool _ready = false;
+  ui.Image? _terrain;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTerrain();
+  }
+
+  Future<void> _loadTerrain() async {
+    final ch = widget.ch;
+    final image = await _terrainFor(ch);
+    if (mounted && widget.ch == ch) setState(() => _terrain = image);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChapterMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ch != widget.ch) {
+      _terrain = null;
+      _frame = null;
+      _jewels = null;
+      _loadTerrain();
+    }
+  }
 
   _Frame? _frame;
   List<_Jewel>? _jewels;
@@ -636,13 +842,13 @@ class _ChapterMapViewState extends State<ChapterMapView> {
     super.dispose();
   }
 
-  RouteLine get _line => RouteLine.of(widget.content);
+  RouteLine get _line => RouteLine.of(widget.content, chapter: widget.ch);
   ChapterGeo get _geo => ChapterGeo.of(widget.content, widget.ch);
 
   _View _viewFor(Size vp) {
     final b = _geo.bounds;
-    final freeW = math.max(40.0, vp.width - 56);
-    final freeH = math.max(40.0, vp.height - widget.topInset - widget.bottomInset - 24);
+    final freeW = math.max(40.0, vp.width - 100);
+    final freeH = math.max(40.0, vp.height - widget.topInset - widget.bottomInset - 36);
     final bw = math.max(b.width, 1.0);
     final bh = math.max(b.height, 1.0);
     final s = math.min(freeW / bw, freeH / bh);
@@ -661,6 +867,19 @@ class _ChapterMapViewState extends State<ChapterMapView> {
   }
 
   void _fit(_View v) => _setMatrix(v.scale, 0, 0);
+
+  void _zoom(_View v, Size vp, bool zoomIn) {
+    final cur = _ctrl.value.getMaxScaleOnAxis();
+    if (cur <= 0) return;
+    final next = mapButtonScale(cur, v.scale, zoomIn);
+    final ratio = next / cur;
+    final t = _ctrl.value.getTranslation();
+    final dx = (vp.width / 2 - (vp.width / 2 - t.x) * ratio)
+        .clamp(math.min(0.0, vp.width - v.rect.width * next), 0.0).toDouble();
+    final dy = (vp.height / 2 - (vp.height / 2 - t.y) * ratio)
+        .clamp(math.min(0.0, vp.height - v.rect.height * next), 0.0).toDouble();
+    _setMatrix(next, dx, dy);
+  }
 
   void _toHero(_View v, Size vp) {
     final cur = _ctrl.value.getMaxScaleOnAxis();
@@ -726,15 +945,26 @@ class _ChapterMapViewState extends State<ChapterMapView> {
     return out;
   }
 
-  Offset _screenOf(MapMark mk, Offset origin) => MatrixUtils.transformPoint(_ctrl.value, mk.at - origin) + mk.shift;
+  List<MapMark> _allMarks(_Frame frame) => <MapMark>[
+    ...widget.marks,
+    if (frame.heroHere) MapMark(
+      id: '_hero', at: frame.heroPt, shift: frame.heroNormal * _ChapterPainter._hero,
+      child: const Art('assets/art/hero/sergey_marker.svg', width: _markerSize, height: _markerSize, fit: BoxFit.contain),
+    ),
+  ];
+
+  Offset _screenOf(MapMark mk, Offset origin) =>
+      mapMarkCenters(_allMarks(_frameFor()), _ctrl.value, origin)[mk.id] ??
+      MatrixUtils.transformPoint(_ctrl.value, mk.at - origin) + mk.shift;
 
   void _onTap(TapUpDetails d, Offset origin) {
     final screen = MatrixUtils.transformPoint(_ctrl.value, d.localPosition);
     String? best;
     var bestD = 24.0;
+    final centers = mapMarkCenters(_allMarks(_frameFor()), _ctrl.value, origin);
     for (final mk in widget.marks) {
       if (!mk.tappable) continue;
-      final dd = (_screenOf(mk, origin) - screen).distance;
+      final dd = (centers[mk.id]! - screen).distance;
       if (dd < bestD) {
         bestD = dd;
         best = mk.id;
@@ -763,15 +993,20 @@ class _ChapterMapViewState extends State<ChapterMapView> {
       );
       final v = _viewFor(vp);
       final origin = v.rect.topLeft;
-      final changed = _vp != vp || _lastFit != widget.fitTick || _lastHero != widget.heroTick;
+      final zoomOnly = _vp == vp && _lastFit == widget.fitTick && _lastHero == widget.heroTick && _lastZoom != widget.zoomTick;
+      final changed = _vp != vp || _lastFit != widget.fitTick || _lastHero != widget.heroTick || _lastZoom != widget.zoomTick;
       if (changed) {
         final heroOnly = _vp == null ? widget.focusHeroOnStart : (_vp == vp && _lastFit == widget.fitTick);
+        final zoomIn = widget.zoomIn;
         _vp = vp;
         _lastFit = widget.fitTick;
         _lastHero = widget.heroTick;
+        _lastZoom = widget.zoomTick;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          if (heroOnly && _heroHere) {
+          if (zoomOnly) {
+            _zoom(v, vp, zoomIn);
+          } else if (heroOnly && _heroHere) {
             _toHero(v, vp);
           } else {
             _fit(v);
@@ -781,15 +1016,7 @@ class _ChapterMapViewState extends State<ChapterMapView> {
       }
       final frame = _frameFor();
       final sel = _selectedMark;
-      final leaders = <MapMark>[for (final mk in widget.marks) if (mk.leader) mk];
-      final heroMark = MapMark(
-        id: '_hero',
-        at: frame.heroPt,
-        shift: frame.heroNormal * _ChapterPainter._hero,
-        child: const Art('assets/art/hero/sergey_marker.svg',
-            width: _markerSize, height: _markerSize, fit: BoxFit.contain),
-      );
-      final marks = <MapMark>[...widget.marks, if (frame.heroHere) heroMark];
+      final marks = _allMarks(frame);
       return SizedBox.fromSize(
         size: vp,
         child: ClipRect(
@@ -820,10 +1047,11 @@ class _ChapterMapViewState extends State<ChapterMapView> {
                               geo: _geo,
                               frame: frame,
                               jewels: _jewelsFor(),
-                              leaders: leaders,
+                              marks: marks,
                               origin: origin,
                               ctrl: _ctrl,
                               night: widget.night,
+                              terrain: _terrain,
                               // кольцо — только у значков прямо на точке (место, ночёвка)
                               selected: (sel == null || sel.shift != Offset.zero) ? null : sel.at,
                             ),

@@ -27,7 +27,9 @@ class CoinShopScreen extends ConsumerWidget {
     final coins = m.hero?.coins ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.coinShopTitle),
+        toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: m.content?.world.chapterAt(m.hero?.pos ?? 0.0) ?? 1),
+        title: ScreenTitle(title: l.coinShopTitle),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: Gap.m),

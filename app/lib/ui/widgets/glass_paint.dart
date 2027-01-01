@@ -137,7 +137,7 @@ Rect paintLabel(
   double maxX = double.infinity,
 }) {
   final tp = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: TextSpan(text: text, style: style.copyWith(fontFamily: style.fontFamily ?? 'sans-serif')),
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();

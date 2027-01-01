@@ -316,7 +316,7 @@ class _StageBar extends StatelessWidget implements PreferredSizeWidget {
                         decoration: BoxDecoration(
                           color: i == stage
                               ? Palette.accent
-                              : (i < stage ? Palette.accentDeep : const Color(0xFF2A3B4F)),
+                              : (i < stage ? Palette.accentDeep : Palette.inkHigh),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -1101,10 +1101,15 @@ class _PrologueViewState extends ConsumerState<PrologueView> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(Gap.radius),
-                    child: const FallbackArt(
-                      candidates: ['assets/art/scenes/night.svg'],
-                      height: 150,
-                      width: double.infinity,
+                    child: AspectRatio(
+                      aspectRatio: 2,
+                      child: FallbackArt(
+                        candidates: [
+                          if (_i < 5) 'assets/art/scenes/prologue_${_i + 1}.webp',
+                          'assets/art/scenes/night.svg',
+                        ],
+                        width: double.infinity,
+                      ),
                     ),
                   ),
                   const SizedBox(height: Gap.m),

@@ -18,6 +18,7 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_button.dart';
 import '../widgets/item_icon.dart';
+import '../widgets/vessels.dart';
 import 'coin_shop_screen.dart';
 import 'overflow_screens.dart' show OverflowRoute;
 
@@ -25,13 +26,13 @@ import 'overflow_screens.dart' show OverflowRoute;
 const _note = Color(0xFFCFC8B3);
 
 /// Фон строки действий и плашки «горит».
-const _panelBg = Color(0xFF132331);
+const _panelBg = Palette.inkRaised;
 const _hotBg = Color(0xFF211A1F);
 const _hotLine = Color(0xFF7A4A42);
 
 /// Пунктир пустой ячейки и её подпись.
-const _emptyLine = Color(0xFF3B4F66);
-const _emptyText = Color(0xFF56677A);
+const _emptyLine = Palette.chipLine;
+const _emptyText = Palette.parchmentDim;
 
 /// Метка «дар» (фиолетовый — цвет духов на карте).
 const _giftText = Color(0xFFB9A6F0);
@@ -187,15 +188,12 @@ class _HeroTabState extends ConsumerState<HeroTab> {
     if (p != null) {
       if (p.gift && heldItemIds(hero).contains(p.id)) return p;
       if (p.gear && hero.gear.contains(p.id)) return p;
-      if (!p.gear && units.contains(p.id)) {
+      if (!p.gear && !p.gift && units.contains(p.id)) {
         final i = (p.index < units.length && units[p.index] == p.id) ? p.index : units.indexOf(p.id);
         return _Pick(p.id, index: i);
       }
     }
-    final best = _mostUseful(eng, w, units, heat);
-    if (best != null) return best;
-    final plain = hero.gear.where((g) => !w.freeSlot(g)).toList();
-    if (plain.isNotEmpty) return _Pick(plain.first, gear: true);
+    // Описание открывается только по явному выбору игрока.
     return null;
   }
 
@@ -316,7 +314,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
     final gifts = heldItemIds(hero).where((id) => _isGift(w, id)).toList();
     // Инструменты без ячейки (спички, жемчужина) — подписью у рюкзака.
     final tools = hero.inv.entries
-        .where((e) => e.value > 0 && !_isConsumable(w, e.key) && !_isGift(w, e.key) && !hero.gear.contains(e.key))
+        .where((e) => e.value > 0 && e.key != 'matches' && !_isConsumable(w, e.key) && !_isGift(w, e.key) && !hero.gear.contains(e.key))
         .map((e) => e.key)
         .toList()
       ..sort();
@@ -332,30 +330,10 @@ class _HeroTabState extends ConsumerState<HeroTab> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 72,
+        flexibleSpace: ChapterArtwork(chapter: w.chapterAt(hero.pos)),
         title: ScreenTitle(kicker: l.heroKicker(w.chapterAt(hero.pos), c.journeyDay()), title: l.heroTitle),
-        actions: [
-          // 24.11: спички — рядом с монетами: сколько осталось на костры.
-          Padding(
-            padding: const EdgeInsets.only(right: Gap.s),
-            child: Center(
-              child: GestureDetector(
-                onTap: () => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: Text(l.heroMatchesHint(eng.matchesLeft())))),
-                child: _MatchesChip(n: eng.matchesLeft(), label: l.heroMatchesA11y(eng.matchesLeft())),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: Gap.m),
-            child: Center(
-              child: GestureDetector(
-                onTap: () => openCoinShop(context, ref, 'hero'),
-                child: _CoinsChip(coins: hero.coins, label: l.heroCoinsA11y(hero.coins)),
-              ),
-            ),
-          ),
-        ],
+
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(12, 2, 12, Gap.s + bottom),
@@ -372,28 +350,57 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               for (var i = 0; i < statKeys.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: _StatTile(
+                  child: JourneyVitalTile(
+                    kind: statKeys[i],
                     label: _statName(l, statKeys[i]),
-                    asset: 'stat_${statKeys[i]}',
                     value: hero.stats[statKeys[i]] ?? 0.0,
                     max: eng.maxStat,
                     threshold: eng.dangerBelow,
-                    color: switch (statKeys[i]) {
-                      'satiety' => Palette.satiety,
-                      'water' => Palette.water,
-                      _ => Palette.warmth,
-                    },
-                    icon: switch (statKeys[i]) {
-                      'satiety' => Icons.restaurant,
-                      'water' => Icons.water_drop_outlined,
-                      _ => Icons.local_fire_department_outlined,
-                    },
                   ),
                 ),
               ],
             ]),
             const SizedBox(height: Gap.s),
 
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(l.vesselLegendDanger(eng.dangerBelow.round()),
+                  style: const TextStyle(fontSize: 11.5, color: Palette.coralLine)),
+                Text(l.vesselLegendBonus(toD((eng.b['bonus'] as Map)['satietyAtLeast']).round()),
+                  style: const TextStyle(fontSize: 11.5, color: Palette.accent)),
+              ],
+            ),
+            const SizedBox(height: Gap.s),
+            if (eng.inBonus())
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.s),
+                child: Text(l.vesselBonusOn, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w600)),
+              ),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+              decoration: cardDecoration(radius: 14),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                GestureDetector(
+                  onTap: () => openCoinShop(context, ref, 'hero'),
+                  child: _CoinsChip(coins: hero.coins, label: l.heroCoinsA11y(hero.coins)),
+                ),
+                GestureDetector(
+                  onTap: () => ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l.heroMatchesHint(eng.matchesLeft())))),
+                  child: _MatchesChip(n: eng.matchesLeft(), label: l.heroMatchesA11y(eng.matchesLeft())),
+                ),
+              ]),
+            ),
+            const SizedBox(height: Gap.s),
             // ---------------- снаряжение
             _Card(
               child: Column(
@@ -415,7 +422,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
                                   selected: pick != null && pick.gear && pick.id == slotGear[i],
                                   onTap: () => setState(() => _pick = _Pick(slotGear[i], gear: true)),
                                 )
-                              : _EmptyCell(height: 62, label: l.heroSlotFree),
+                              : _EmptyCell(height: 92, label: l.heroSlotFree),
                         ),
                       ],
                     ]),
@@ -440,50 +447,25 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               const SizedBox(height: Gap.s),
             ],
 
-            // ---------------- дары духов: сворачиваемый список под снаряжением (V5-59)
-            if (gifts.isNotEmpty) ...[
-              _GiftsHeader(
-                title: l.heroGiftsTitle,
-                count: gifts.length,
-                open: _giftsOpen,
-                ids: gifts,
-                types: [for (final id in gifts) w.itemType(id)],
-                onToggle: () => setState(() => _giftsOpen = !_giftsOpen),
-              ),
-              const SizedBox(height: Gap.s),
-              // 24.11: описание дара — сразу под ним, выбранный подсвечен; повторный тап сворачивает.
-              if (_giftsOpen)
-                for (final id in gifts) ...[
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(
-                        () => _pick = (pick != null && pick.gift && pick.id == id) ? null : _Pick(id, gift: true)),
-                    child: _giftLine(l, eng, w, content.itemName(id), id, now, clewStatus, clewItem,
-                        selected: pick != null && pick.gift && pick.id == id),
-                  ),
-                  const SizedBox(height: Gap.s),
-                  if (pick != null && pick.gift && pick.id == id) ...[
-                    _giftPanel(l, w, content.itemName(id), id),
-                    const SizedBox(height: Gap.s),
-                  ],
-                ],
-              if (!_giftsOpen && pick != null && pick.gift) ...[
-                _giftPanel(l, w, content.itemName(pick.id), pick.id),
-                const SizedBox(height: Gap.s),
-              ],
-            ],
-
             // ---------------- рюкзак
             _Card(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _CardHead(
-                    title: pack == null ? l.backpack : content.itemName(pack),
-                    count: tools.isEmpty
-                        ? usedCount
-                        : l.heroPackWithTools(usedCount, tools.map(content.itemName).join(', ')),
-                  ),
+                  ParchmentPanel(padding: const EdgeInsets.all(6), child: Row(children: [
+                    const ReferenceGlyph('backpack_banner', size: 54),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(pack == null ? l.backpack : content.itemName(pack),
+                      style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: ParchmentPanel.ink))),
+                    const SizedBox(width: 5),
+                    Column(children: [
+                      Text(l.heroPackCapacity, style: const TextStyle(fontSize: 10, color: ParchmentPanel.muted)),
+                      Text(usedCount, style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: ParchmentPanel.ink)),
+                    ]),
+                  ])),
+                  if (tools.isNotEmpty) Text(l.heroPackWithTools(usedCount, tools.map(content.itemName).join(', ')),
+                    style: const TextStyle(fontSize: 10.5, color: Palette.parchmentDim)),
+                  const SizedBox(height: 6),
                   _ClampText(
                     child: Column(children: [
                       for (var r = 0; r < packRows; r++) ...[
@@ -510,6 +492,40 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               )
             else if (pick != null && !pick.gear && !pick.gift)
               _packPanel(l, eng, w, content.itemName(pick.id), pick.id, heat, hot, stove),
+            const SizedBox(height: Gap.s),
+            // ---------------- дары духов: сворачиваемый список под снаряжением (V5-59)
+            if (gifts.isNotEmpty) ...[
+              _GiftsHeader(
+                title: l.heroGiftsTitle,
+                count: gifts.length,
+                open: _giftsOpen,
+                ids: gifts,
+                types: [for (final id in gifts) w.itemType(id)],
+                onToggle: () => setState(() {
+                  _giftsOpen = !_giftsOpen;
+                  if (!_giftsOpen && _pick?.gift == true) _pick = null;
+                }),
+              ),
+              const SizedBox(height: Gap.s),
+              // 24.11: описание дара — сразу под ним, выбранный подсвечен; повторный тап сворачивает.
+              if (_giftsOpen)
+                for (final id in gifts) ...[
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(
+                        () => _pick = (pick != null && pick.gift && pick.id == id) ? null : _Pick(id, gift: true)),
+                    child: _giftLine(l, eng, w, content.itemName(id), id, now, clewStatus, clewItem,
+                        selected: pick != null && pick.gift && pick.id == id),
+                  ),
+                  const SizedBox(height: Gap.s),
+                  if (pick != null && pick.gift && pick.id == id) ...[
+                    _giftPanel(l, w, content.itemName(id), id),
+                    const SizedBox(height: Gap.s),
+                  ],
+                ],
+            ],
+
+
           ],
         ),
       ),
@@ -519,7 +535,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
   Widget _packCell(AppLocalizations l, Engine eng, World w, String Function(String) nameOf, List<String> units, int idx,
       int packSlots, bool hot, _Pick? pick) {
     if (idx >= units.length) {
-      return idx < packSlots ? _EmptyCell(height: 52, label: l.heroSlotFree) : const SizedBox(height: 52);
+      return idx < packSlots ? _EmptyCell(height: 92, label: l.heroSlotFree) : const SizedBox.shrink();
     }
     final id = units[idx];
     final p = w.portionsOf(id);
@@ -532,7 +548,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       portions: open,
       portionsMax: p > 1 ? p : 0,
       hot: hot && w.heatable(id),
-      selected: pick != null && !pick.gear && pick.index == idx,
+      selected: pick != null && !pick.gear && !pick.gift && pick.index == idx,
       onTap: () => setState(() => _pick = _Pick(id, index: idx)),
     );
   }
@@ -619,9 +635,15 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       l.heroCells(n),
       if (hotNow) l.gearHot else if (heatable) l.heroHeatable,
     ].join(' · ');
-    final gains = <String>[
+    final gains = <Widget>[
       for (final k in statKeys)
-        if (eng.statGain(id, k) > 0) _gainText(l, k, eng.statGain(id, k).round()),
+        if (eng.statGain(id, k) > 0)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            JourneyVitalIcon(kind: k, size: 18),
+            const SizedBox(width: 3),
+            Flexible(child: Text(_gainText(l, k, eng.statGain(id, k).round()),
+              style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w700))),
+          ]),
     ];
     final hotLine = heatable ? l.gearPerkHeat((eng.statGain(id, 'warmth') + heatV).round()) : null;
     final verb = type == 'drink' ? (p > 1 ? l.heroSip : l.heroDrink) : l.heroEat;
@@ -634,6 +656,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
       hot: hotNow,
       title: n > 1 ? l.gearPortions(name, n) : name,
       subtitle: sub,
+      subtitleLines: 2,
       right: (gains.isEmpty && hotLine == null)
           ? null
           : Column(
@@ -641,9 +664,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (gains.isNotEmpty)
-                  Text(gains.join(', '),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(color: Palette.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                  Wrap(alignment: WrapAlignment.end, spacing: 4, runSpacing: 2, children: gains),
                 if (hotLine != null)
                   Text(hotLine,
                       textAlign: TextAlign.end,
@@ -654,7 +675,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
         if (canHeat)
           _Pill(label: heatVerb, icon: Icons.local_fire_department_outlined, primary: true, onTap: () => _heatAndUse(id)),
         _Pill(label: verb, icon: Icons.back_hand_outlined, primary: !canHeat, onTap: () => _use(id)),
-        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, iconOnly: true, onTap: () => _confirmDrop(id, name)),
+        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, small: true, onTap: () => _confirmDrop(id, name)),
       ],
       note: _forecast(l, eng, w, id, heat, gas),
     );
@@ -699,7 +720,7 @@ class _HeroTabState extends ConsumerState<HeroTab> {
             primary: true,
             onTap: heat == 'ready' ? _heat : null,
           ),
-        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, iconOnly: true, onTap: () => _confirmDrop(id, name)),
+        _Pill(label: l.overflowDrop, icon: Icons.delete_outline, small: true, onTap: () => _confirmDrop(id, name)),
       ],
       note: notes.join(' · '),
       noteColor: Palette.ember,
@@ -741,7 +762,7 @@ class _MatchesChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.local_fire_department, size: 16, color: n == 0 ? Palette.danger : Palette.ember),
           const SizedBox(width: 4),
-          Text('$n', style: TextStyle(color: col, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text('$n', style: TextStyle(color: col, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -770,7 +791,7 @@ class _CoinsChip extends StatelessWidget {
           const Icon(Icons.toll, size: 16, color: Palette.coin),
           const SizedBox(width: 5),
           Text('$coins',
-              style: const TextStyle(color: Palette.parchment, fontSize: 13, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: Palette.parchment, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -908,7 +929,7 @@ class _CardHead extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
       child: Row(children: [
-        Text(title, style: const TextStyle(color: Palette.parchment, fontSize: 14, fontWeight: FontWeight.w700)),
+        Flexible(child: Text(title, style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700))),
         const SizedBox(width: Gap.s),
         Expanded(
           child: Text(count,
@@ -940,12 +961,12 @@ class _GlassCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
+    return LayoutBuilder(builder: (context, box) => Container(
+      height: box.hasBoundedWidth ? box.maxWidth.clamp(76.0, 104.0).toDouble() : height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Palette.lead, width: 1.5),
-        boxShadow: selected ? [BoxShadow(color: Palette.accent.withAlpha(90), blurRadius: 14)] : null,
+        boxShadow: selected ? [BoxShadow(color: Palette.accent.withAlpha(35), blurRadius: 6)] : null,
       ),
       child: Container(
         decoration: BoxDecoration(
@@ -956,12 +977,12 @@ class _GlassCell extends StatelessWidget {
             radius: 0.9,
             colors: hot
                 ? const [Color(0xFF3A2A2C), Color(0xFF16141C)]
-                : const [Color(0xFF1D2F40), Color(0xFF111B27)],
+                : const [Palette.inkRaised, Palette.ink],
           ),
         ),
         child: child,
       ),
-    );
+    ));
   }
 }
 
@@ -983,6 +1004,37 @@ class _Tap extends StatelessWidget {
       child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: child),
     );
   }
+}
+
+/// Название занимает одну строку; полное имя остаётся в семантике и описании.
+class _SlotName extends StatelessWidget {
+  const _SlotName(this.name);
+  final String name;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    final base = DefaultTextStyle.of(context).style.merge(
+      const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 12, height: 1.1));
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    double widthOf(String line, double size) {
+      final painter = TextPainter(text: TextSpan(text: line, style: base.copyWith(fontSize: size)),
+        textDirection: direction, textScaler: scaler, maxLines: 1)..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    var size = 12.0;
+    if (box.hasBoundedWidth) {
+      final available = math.max(0.0, box.maxWidth - 1.0);
+      while (size > 9.0 && widthOf(name, size) > available) {
+        size = math.max(9.0, size - 0.25);
+      }
+    }
+    return Text(name, key: ValueKey<String>('slot-name:$name'), semanticsLabel: name,
+      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center, style: base.copyWith(fontSize: size));
+  });
 }
 
 class _GearCell extends StatelessWidget {
@@ -1013,42 +1065,19 @@ class _GearCell extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: _GlassCell(
-        height: 62,
+        height: 92,
         selected: selected,
         line: gift ? Palette.zoneWild : null,
-        child: SizedBox.expand(
-          child: Stack(clipBehavior: Clip.none, children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 3,
-              child: Center(child: ItemIcon(id, size: 36, type: 'gear', dim: max > 0 && left <= 0)),
-            ),
-            if (max > 0)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 15,
-                child: max <= 3 ? _Pips(left: left, max: max) : _GasBar(frac: left / max),
-              ),
-            Positioned(
-              left: 3,
-              right: 3,
-              bottom: 3,
-              child: Text(name,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Palette.parchmentDim, fontSize: 10, height: 1)),
-            ),
-            if (max > 0)
-              Positioned(
-                top: 3,
-                right: 3,
-                child: _CountBadge(text: l.gearUsesLeft(left, max), warn: left <= 0),
-              ),
-          ]),
-        ),
+        child: Stack(children: [
+          Positioned.fill(child: Padding(
+            padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
+            child: Column(children: [
+              Expanded(child: Center(child: ItemIcon(id, size: 49, type: 'gear', dim: max > 0 && left <= 0))),
+              _SlotName(name),
+            ]),
+          )),
+          if (max > 0) Positioned(top: 3, left: 3, child: _UsesBadge('$left/$max')),
+        ]),
       ),
     );
   }
@@ -1088,26 +1117,46 @@ class _PackCell extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: _GlassCell(
-        height: 52,
+        height: 92,
         selected: selected,
         hot: hot,
-        child: SizedBox.expand(
-          child: Stack(clipBehavior: Clip.none, children: [
-            if (multi)
-              Center(
-                child: CustomPaint(
-                  size: const Size(44, 44),
-                  painter: _RingPainter(frac: portions / portionsMax),
-                ),
-              ),
-            Center(child: ItemIcon(id, size: 34, type: type)),
-            if (multi) Positioned(right: 3, bottom: 3, child: _CountBadge(text: count)),
-            if (hot) const Positioned(top: 3, right: 3, child: _HotBadge()),
-          ]),
-        ),
+        child: Stack(children: [
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
+              child: Column(children: [
+                Expanded(child: Center(child: ItemIcon(id, size: 49, type: type))),
+                _SlotName(name),
+
+              ]),
+            ),
+          ),
+          if (multi) Positioned(top: 3, left: 3, child: _UsesBadge('$portions/$portionsMax')),
+          if (hot) const Positioned(top: 3, right: 3, child: _HotBadge()),
+        ]),
       ),
     );
   }
+}
+
+class _UsesBadge extends StatelessWidget {
+  const _UsesBadge(this.count);
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Palette.inkRaised,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(count, maxLines: 1, style: const TextStyle(
+          fontSize: 9.5, color: Palette.parchment, fontWeight: FontWeight.w600)),
+      ),
+    ),
+  );
 }
 
 class _EmptyCell extends StatelessWidget {
@@ -1122,8 +1171,8 @@ class _EmptyCell extends StatelessWidget {
       excludeSemantics: true,
       child: CustomPaint(
         painter: const _DashedRRectPainter(),
-        child: SizedBox(
-          height: height,
+        child: LayoutBuilder(builder: (context, box) => SizedBox(
+          height: box.hasBoundedWidth ? box.maxWidth.clamp(76.0, 104.0).toDouble() : height,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1134,7 +1183,7 @@ class _EmptyCell extends StatelessWidget {
                   style: const TextStyle(color: _emptyText, fontSize: 9.5, height: 1.1)),
             ],
           ),
-        ),
+        )),
       ),
     );
   }
@@ -1318,11 +1367,9 @@ class _GiftLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 0, 4, 0),
       decoration: BoxDecoration(
-        color: selected ? Palette.inkHigh : Palette.inkRaised,
+        color: Palette.inkRaised,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color: selected ? _giftText : (onTap != null ? Palette.zoneWild : Palette.inkHigh),
-            width: selected ? 2 : 1),
+        border: Border.all(color: Palette.inkHigh),
       ),
       child: Row(children: [
         ItemIcon(id, size: 28, type: type),
@@ -1347,7 +1394,7 @@ class _GiftLine extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: Palette.zoneWild),
+                      border: Border.all(color: Palette.inkHigh),
                     ),
                     child: Text(tag,
                         style: const TextStyle(color: _giftText, fontSize: 10, fontWeight: FontWeight.w700)),
@@ -1428,9 +1475,9 @@ class _ActionPanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Palette.parchment, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 14.5, fontWeight: FontWeight.w700)),
                   if (subtitle.isNotEmpty)
                     Text(subtitle,
                         maxLines: subtitleLines,
@@ -1620,8 +1667,8 @@ class _GiftsHeader extends StatelessWidget {
           border: Border.all(color: Palette.zoneWild),
         ),
         child: Row(children: [
-          Text('$title · $count',
-              style: const TextStyle(color: Palette.parchment, fontSize: 13, fontWeight: FontWeight.w700)),
+          Flexible(child: Text('$title · $count',
+              style: const TextStyle(color: Palette.parchment, fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.w700))),
           const SizedBox(width: Gap.s),
           Expanded(
             child: open

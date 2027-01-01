@@ -109,6 +109,63 @@ jobs:
           path: smoke/
           retention-days: 14
 
+  android-design:
+    name: Android debug design evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build separate debug fixture
+        working-directory: app
+        run: |
+          bash tool/bootstrap_android.sh
+          flutter pub get
+          flutter gen-l10n
+          flutter build apk --debug -t tool/android_design_entry.dart
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture debug fixture on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            mkdir -p android-design
+            git rev-parse HEAD > android-design/checkout-sha.txt
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            echo 'DEBUG fixture; not production APK or gameplay' > android-design/scenario.txt
+            sha256sum app/build/app/outputs/flutter-apk/app-debug.apk > android-design/apk-sha256.txt
+            adb shell getprop > android-design/device.txt
+            adb shell wm size >> android-design/device.txt
+            adb shell wm density >> android-design/device.txt
+            adb install -r app/build/app/outputs/flutter-apk/app-debug.apk
+            adb logcat -c
+            adb shell monkey -p ru.putnik.app -c android.intent.category.LAUNCHER 1
+            sleep 20
+            bash -euo pipefail -c 'tap_label() {   local xy;   xy=$(python3 -c '"'"'import sys,re,xml.etree.ElementTree as E; nodes=E.parse(sys.argv[1]).iter("node"); n=next(n for n in nodes if n.get("text")==sys.argv[2] or n.get("content-desc")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"])); print((a+c)//2,(b+d)//2)'"'"' "$1" "$2");   adb shell input tap $xy;   sleep 2; }; for page in 1 2 3 4 5; do   adb shell uiautomator dump /sdcard/design.xml;   adb pull /sdcard/design.xml "android-design/page-$page.xml";   grep -q "Fixture page $page/5" "android-design/page-$page.xml";   adb exec-out screencap -p > "android-design/page-$page.png";   test -s "android-design/page-$page.png";   if [ "$page" -lt 5 ]; then     tap_label "android-design/page-$page.xml" Next;   fi; done; python3 -c '"'"'import pathlib,re,xml.etree.ElementTree as E; p=pathlib.Path("android-design"); src=pathlib.Path("app/tool/android_design_entry.dart").read_text(); ids=re.findall(r"\x27([a-z_]+)\x27",src.split("const _ids")[1].split("];")[0]); assert len(ids)==20 and len(set(ids))==20; rows=[]; exec("for i,id in enumerate(ids):\n page=i//4+1\n root=E.parse(p / f\x27page-{page}.xml\x27)\n assert any(id in (n.get(\x27text\x27),n.get(\x27content-desc\x27)) for n in root.iter(\x27node\x27)), id\n rows.extend(f\x27{id},{size},{page}\x27 for size in (32,48,64))"); (p / "render-plan.csv").write_text("id,dp,page\n"+"\n".join(rows)+"\n")'"'"'; tap_label android-design/page-5.xml Inventory; adb shell uiautomator dump /sdcard/inventory.xml; adb pull /sdcard/inventory.xml android-design/inventory.xml; adb exec-out screencap -p > android-design/inventory.png; test -s android-design/inventory.png; adb logcat -d > android-design/logcat.txt; test -n "$(adb shell pidof ru.putnik.app)"; ! grep -qE '"'"'FATAL EXCEPTION|Fatal signal'"'"' android-design/logcat.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-debug-design-evidence
+          path: android-design/
+          if-no-files-found: error
+          retention-days: 14
+
   # APK без архива: постоянная ссылка для телефона
   # https://github.com/<владелец>/<репозиторий>/releases/latest/download/putnik-test.apk
   # Выкладывается только после того, как APK установился и запустился на эмуляторе.
@@ -166,3 +223,14 @@ jobs:
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
+      - name: Снимки реальных экранов всех глав
+        env:
+          PUTNIK_DESIGN_EVIDENCE: "1"
+        run: flutter test test/design_screens_test.dart --reporter expanded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-evidence
+          path: app/build/design-evidence/
+          if-no-files-found: warn
+          retention-days: 30

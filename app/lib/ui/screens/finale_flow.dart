@@ -153,7 +153,7 @@ class _EpiloguePage extends StatelessWidget {
                   ),
                   const SizedBox(height: Gap.m),
                   Text(l.epilogueTitle, style: const TextStyle(color: Palette.accent, letterSpacing: 2)),
-                  Text('${page['title'] ?? ''}', style: Theme.of(context).textTheme.titleLarge),
+                  Text('${page['title'] ?? ''}', style: const TextStyle(fontFamily: 'serif', fontSize: 25, height: 1.2, color: Palette.parchment)),
                   const SizedBox(height: Gap.m),
                   StoryText(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55, fontSize: 17)),
                 ],
@@ -191,9 +191,8 @@ class _SummaryPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.m),
                 children: [
-                  Text(l.finKicker.toUpperCase(), style: const TextStyle(color: Palette.accent, letterSpacing: 1.5, fontSize: 12)),
-                  Text(l.finTitle, style: Theme.of(context).textTheme.headlineSmall),
-                  Text(l.finDates(fmtDay(l, s.startDay), fmtDay(l, s.endDay)), style: const TextStyle(color: Palette.parchmentDim)),
+                  ChapterSceneBanner(chapter: w.chapters.length, kicker: l.finKicker, title: l.finTitle,
+                    subtitle: l.finDates(fmtDay(l, s.startDay), fmtDay(l, s.endDay))),
                   const SizedBox(height: Gap.m),
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
@@ -306,7 +305,7 @@ class _SummaryCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF173B45), Palette.ink, Color(0xFF1A1530)],
+          colors: [Palette.inkHigh, Palette.inkRaised, Palette.ink],
           stops: [0, 0.55, 1],
         ),
       ),
@@ -379,11 +378,18 @@ class MedalBody extends StatelessWidget {
         Text(l.medalKicker.toUpperCase(),
             textAlign: TextAlign.center, style: const TextStyle(color: Palette.accent, letterSpacing: 2, fontSize: 12)),
         const SizedBox(height: Gap.s),
-        Center(child: MedalView(data: data, size: 200)),
+        SectionCard(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(Gap.radius),
+              child: const ChapterArtwork(chapter: 6))),
+            LayoutBuilder(builder: (context, c) => MedalView(data: data, size: c.maxWidth.clamp(100.0, 220.0).toDouble())),
+          ]),
+        ),
         const SizedBox(height: Gap.s),
         Text(l.medalPromise,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFE8C15A), fontStyle: FontStyle.italic, fontSize: 17)),
+            style: const TextStyle(color: Palette.coin, fontStyle: FontStyle.italic, fontSize: 17)),
         Text(l.medalPromiseDone, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
         const SizedBox(height: 4),
         Text(
@@ -414,7 +420,7 @@ class _MedalShareCard extends StatelessWidget {
           const SizedBox(height: Gap.m),
           const MedalFace(size: 170),
           const SizedBox(height: Gap.s),
-          Text(l.medalPromise, style: const TextStyle(color: Color(0xFFE8C15A), fontStyle: FontStyle.italic, fontSize: 16)),
+          Text(l.medalPromise, style: const TextStyle(color: Palette.coin, fontStyle: FontStyle.italic, fontSize: 16)),
           Text(l.medalPromiseDone, style: const TextStyle(fontSize: 14)),
           const SizedBox(height: Gap.s),
           Row(

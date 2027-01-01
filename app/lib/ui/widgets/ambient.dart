@@ -36,7 +36,8 @@ class _Channel with WidgetsBindingObserver {
   final Map<String, double> volumes;
   /// Префикс файла в assets/audio: '' для природы, 'music_' для музыки.
   final String prefix;
-  final _player = AudioPlayer();
+  // При отключённом звуке не создаём нативный плеер и его EventChannel.
+  AudioPlayer? _player;
   String? _playing;
   Object? _owner;
   bool _paused = false;
@@ -49,9 +50,10 @@ class _Channel with WidgetsBindingObserver {
     if (!enabled || sound == null || !volumes.containsKey(sound)) return stopFor(owner, force: true);
     if (_playing == sound && !_paused) return;
     try {
-      await _player.setReleaseMode(ReleaseMode.loop);
-      await _player.setVolume(volumes[sound]! * _duck);
-      await _player.play(AssetSource('audio/$prefix$sound.ogg'));
+      final player = _player ??= AudioPlayer();
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(volumes[sound]! * _duck);
+      await player.play(AssetSource('audio/$prefix$sound.ogg'));
       _playing = sound;
       _paused = false;
       onChange?.call(sound);
@@ -66,7 +68,7 @@ class _Channel with WidgetsBindingObserver {
     _playing = null;
     if (was != null) onChange?.call(null);
     try {
-      await _player.stop();
+      await _player?.stop();
     } catch (_) {}
   }
 
@@ -77,7 +79,7 @@ class _Channel with WidgetsBindingObserver {
     final s = _playing;
     if (s == null) return;
     try {
-      await _player.setVolume(volumes[s]! * k);
+      await _player?.setVolume(volumes[s]! * k);
     } catch (_) {}
   }
 
@@ -86,10 +88,10 @@ class _Channel with WidgetsBindingObserver {
     if (_playing == null) return;
     if (state == AppLifecycleState.resumed) {
       _paused = false;
-      unawaited(_player.resume());
+      unawaited(_player?.resume());
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       _paused = true;
-      unawaited(_player.pause());
+      unawaited(_player?.pause());
     }
   }
 }
@@ -119,6 +121,7 @@ class _AmbientScopeState extends ConsumerState<AmbientScope> {
   _Channel get _ch => widget.music ? _music : _ambient;
 
   void _apply() {
+    if (!mounted) return;
     _ch.enabled = ref.read(appProvider).profile?.sound ?? true;
     unawaited(_ch.want(_token, widget.sound));
   }

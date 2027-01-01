@@ -33,12 +33,14 @@ class SubscriptionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    ref.watch(appProvider);
+    final m = ref.watch(appProvider);
     final c = ref.read(appProvider.notifier);
     final premium = c.premium;
     const muted = TextStyle(color: Palette.parchmentDim, height: 1.4);
     return Scaffold(
-      appBar: AppBar(title: Text(l.subTitle)),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: m.content?.world.chapterAt(m.hero?.pos ?? 0.0) ?? 1),
+        title: ScreenTitle(title: l.subTitle)),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, safeBottom(context) + Gap.l),

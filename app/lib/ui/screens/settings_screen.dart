@@ -40,7 +40,9 @@ class SettingsScreen extends ConsumerWidget {
         '${p.morningHour.toString().padLeft(2, '0')}:${p.morningMinute.toString().padLeft(2, '0')}';
     final bottom = systemBottom(context);
     return Scaffold(
-      appBar: AppBar(title: ScreenTitle(kicker: l.appName, title: l.settingsTitle)),
+      appBar: AppBar(toolbarHeight: 88,
+        flexibleSpace: ChapterArtwork(chapter: m.content?.world.chapterAt(m.hero?.pos ?? 0.0) ?? 1),
+        title: ScreenTitle(kicker: l.appName, title: l.settingsTitle)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(12, Gap.xs, 12, Gap.l + bottom),
         children: [

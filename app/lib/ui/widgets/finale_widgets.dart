@@ -142,11 +142,14 @@ class _MedalViewState extends State<MedalView> {
     final l = AppLocalizations.of(context);
     final s = widget.size;
     final side = _back ? _backSide(l, s) : MedalFace(key: const ValueKey('front'), size: s);
+    void flip() => setState(() => _back = !_back);
     return Semantics(
       button: true,
       label: _back ? l.medalBack : l.medalFront,
-      child: GestureDetector(
-        onTap: () => setState(() => _back = !_back),
+      hint: l.medalFlipHint,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Gap.radius),
+        onTap: flip,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -326,7 +329,7 @@ class ShareCardFrame extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF173B45), Palette.ink, Color(0xFF1A1530)],
+          colors: [Palette.inkHigh, Palette.inkRaised, Palette.ink],
           stops: [0, 0.55, 1],
         ),
       ),
@@ -338,8 +341,8 @@ class ShareCardFrame extends StatelessWidget {
             children: [
               Text(l.shareCardBrand,
                   style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700, letterSpacing: 3, fontSize: 12)),
-              const Spacer(),
-              Text(right, style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(right, textAlign: TextAlign.end, style: const TextStyle(color: Palette.parchmentDim, fontSize: 12))),
             ],
           ),
           child,
@@ -373,8 +376,8 @@ class StatFigure extends StatelessWidget {
         crossAxisAlignment: center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(value, style: TextStyle(fontWeight: FontWeight.w700, fontSize: size)),
-          Text(label, style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
+          Text(value, textAlign: center ? TextAlign.center : TextAlign.start, style: TextStyle(fontWeight: FontWeight.w700, fontSize: size, fontFamily: 'serif')),
+          Text(label, textAlign: center ? TextAlign.center : TextAlign.start, style: const TextStyle(color: Palette.parchmentDim, fontSize: 12)),
         ],
       );
 }
